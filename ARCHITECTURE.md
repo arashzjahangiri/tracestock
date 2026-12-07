@@ -388,7 +388,7 @@ There are three ways to run TraceStock locally. Each serves a different purpose,
 
 ### Decision: k3d runs on Docker Desktop (Option 1)
 
-Decided on 2026-12-07. The cluster is defined in `deploy/k3d/cluster.yaml`: 1 server, 1 agent, k3s `v1.35.5-k3s1`, Traefik as ingress, and a local registry `registry.localhost:5000` until Harbor runs. Ingress is on host ports 9080/9443 because 8080 is often taken by other local containers. The API server is pinned to `127.0.0.1:6550`, because on Windows `host.docker.internal` can resolve to an address that does not answer. Option 2 stays below for reference; switching later only means running the same config inside WSL.
+Decided on 2026-12-07 in [ADR 0001](docs/adr/0001-k3d-on-docker-desktop.md). The cluster is defined in `deploy/k3d/cluster.yaml`: 1 server, 1 agent, k3s `v1.35.5-k3s1`, Traefik as ingress, and a local registry `registry.localhost:5000` until Harbor runs. Ingress is on host ports 9080/9443 because 8080 is often taken by other local containers. The API server is pinned to `127.0.0.1:6550`, because on Windows `host.docker.internal` can resolve to an address that does not answer. Option 2 stays below for reference; switching later only means running the same config inside WSL.
 
 | | Option 1: Docker Desktop on Windows | Option 2: Docker Engine in WSL (Ubuntu 24.04) |
 |---|---|---|
@@ -430,4 +430,3 @@ Each tool choice gets an ADR in `docs/adr/`. These decisions are open and need a
 - Aspire-generated Helm charts or hand-written charts
 - React or Angular for the planner UI
 - SeaweedFS or Garage for object storage
-- k3d on Docker Desktop (decided in section 12; the ADR still needs writing)
