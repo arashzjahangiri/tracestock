@@ -22,6 +22,12 @@ variable "repo_ssh_private_key_path" {
   default     = "~/.ssh/tracestock_argocd"
 }
 
+variable "root_ca_dir" {
+  description = "Folder with ca.crt and ca.key of the local root CA. Keep it outside the repo."
+  type        = string
+  default     = "~/.tracestock/ca"
+}
+
 variable "target_revision" {
   description = "Branch, tag or commit that Argo CD syncs."
   type        = string

@@ -11,6 +11,15 @@ ssh-keygen -t ed25519 -N "" -C argocd@tracestock-k3d -f ~/.ssh/tracestock_argocd
 gh repo deploy-key add ~/.ssh/tracestock_argocd.pub --repo arashzjahangiri/tracestock --title "argocd k3d (read-only)"
 ```
 
+The local root CA lives in `~/.tracestock/ca` (`ca.crt`, `ca.key`), outside the repo, so it survives a cluster recreate. On a new machine, create it once and trust it (see `deploy/gitops/README.md`):
+
+```sh
+mkdir -p ~/.tracestock/ca && cd ~/.tracestock/ca
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 3650 \
+  -subj "/CN=TraceStock local root CA" -addext "basicConstraints=critical,CA:TRUE" \
+  -addext "keyUsage=critical,keyCertSign,cRLSign" -keyout ca.key -out ca.crt
+```
+
 ## Run
 
 ```sh
