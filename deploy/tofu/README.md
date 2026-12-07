@@ -1,0 +1,3 @@
+# tofu
+
+OpenTofu platform install.
