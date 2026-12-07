@@ -351,13 +351,14 @@ flowchart LR
     k3s --> smoke["k6 smoke test,<br/>shadow / canary for models"]
 ```
 
-OpenTofu (Kubernetes and Helm providers) installs the platform parts once. Argo CD then manages the TraceStock services. The cluster layout below is _proposed_.
+OpenTofu installs only Argo CD. Argo CD then installs everything else from `deploy/gitops` with the app-of-apps pattern, the platform parts included, so Git is the single source of truth ([ADR 0002](docs/adr/0002-argo-cd-installs-the-platform.md)). The cluster layout below is _proposed_.
 
 ```mermaid
 flowchart TB
+    tofu["OpenTofu<br/>deploy/tofu"] -->|installs| argocd
     subgraph cluster["k3s / k3d cluster"]
-        subgraph platform["Platform, installed by OpenTofu"]
-            argocd["argocd"]
+        argocd["argocd"]
+        subgraph platform["Platform, synced by Argo CD"]
             harborns["harbor"]
             kcns["keycloak"]
             bao["openbao + external-secrets"]
@@ -373,6 +374,7 @@ flowchart TB
             llmops["llmops<br/>Langfuse, MLflow, Marquez"]
         end
     end
+    argocd -->|"syncs first (sync waves)"| platform
     argocd -->|syncs Helm charts| apps
 ```
 
