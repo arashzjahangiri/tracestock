@@ -11,6 +11,16 @@ Sync waves set the order:
 |---|---|
 | 0 | `cert-manager` |
 | 1 | `cert-manager-issuers` (root CA and the `tracestock-ca` ClusterIssuer) |
+| 2 | `kube-prometheus-stack` (Prometheus, Grafana), `loki`, `tempo` |
+| 3 | `otel-collector` (one OTLP endpoint: `otel-collector.observability:4317` gRPC, `:4318` HTTP) |
+
+Platform charts take their values from `platform/<area>/<app>.yaml` through a second `ref: values` source, so the same file can be rendered locally:
+
+```sh
+helm template loki grafana-community/loki --version 21.6.6 -f deploy/gitops/platform/observability/loki.yaml
+```
+
+Grafana is at https://grafana.localhost:9443. The user is `admin`, and the password is in the secret `kps-grafana` in the `observability` namespace.
 
 ## Trust the local root CA
 
