@@ -19,11 +19,24 @@ ports:
   - port: 9443:443
     nodeFilters:
       - loadbalancer
+# Fixed subnet, so the gateway is always 172.28.0.1. From a node, the gateway reaches the
+# host's published ports, so harbor.localhost:9443 means the same thing on the host and in the cluster (ADR 0003).
+subnet: "172.28.0.0/16"
+hostAliases:
+  - ip: 172.28.0.1
+    hostnames:
+      - harbor.localhost
 registries:
   create:
     name: registry.localhost
     host: "0.0.0.0"
     hostPort: "5000"
+  # The Harbor certificate comes from the in-cluster CA, which does not exist yet when the nodes start.
+  config: |
+    configs:
+      "harbor.localhost:9443":
+        tls:
+          insecure_skip_verify: true
 options:
   kubeconfig:
     updateDefaultKubeconfig: true

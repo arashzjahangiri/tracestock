@@ -1,0 +1,44 @@
+# Harbor behind Traefik at https://harbor.localhost:9443 (ADR 0003).
+# Every secret comes from `harbor-secrets` (OpenTofu) or cert-manager, so renders are stable in Argo CD.
+externalURL: https://harbor.localhost:9443
+
+expose:
+  type: ingress
+  tls:
+    enabled: true
+    certSource: secret
+    secret:
+      secretName: harbor-tls
+  ingress:
+    className: traefik
+    hosts:
+      core: harbor.localhost
+    annotations:
+      cert-manager.io/cluster-issuer: tracestock-ca
+
+existingSecretAdminPassword: harbor-secrets
+existingSecretSecretKey: harbor-secrets
+
+core:
+  existingSecret: harbor-secrets
+  existingXsrfSecret: harbor-secrets
+  # Token-signing certificate, issued by cert-manager (manifests/token-cert.yaml).
+  secretName: harbor-token
+
+jobservice:
+  existingSecret: harbor-secrets
+
+registry:
+  existingSecret: harbor-secrets
+  credentials:
+    existingSecret: harbor-secrets
+
+persistence:
+  persistentVolumeClaim:
+    registry:
+      size: 20Gi
+
+metrics:
+  enabled: true
+  serviceMonitor:
+    enabled: true

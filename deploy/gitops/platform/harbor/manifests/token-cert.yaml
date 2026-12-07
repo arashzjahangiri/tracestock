@@ -1,0 +1,17 @@
+# Key pair that Harbor core uses to sign registry tokens.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: harbor-token
+  namespace: harbor
+spec:
+  commonName: harbor-token
+  secretName: harbor-token
+  duration: 87600h
+  privateKey:
+    algorithm: RSA
+    size: 4096
+  issuerRef:
+    name: tracestock-ca
+    kind: ClusterIssuer
+    group: cert-manager.io
