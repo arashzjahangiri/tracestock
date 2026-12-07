@@ -1,0 +1,15 @@
+# Argo CD for the local k3d cluster. TLS ends at Traefik, so the server runs plain HTTP.
+global:
+  domain: argocd.localhost
+
+configs:
+  params:
+    server.insecure: true
+
+dex:
+  enabled: false
+
+server:
+  ingress:
+    enabled: true
+    ingressClassName: traefik
