@@ -41,6 +41,6 @@ Every Harbor secret is fixed, so renders are stable: OpenTofu creates `harbor-se
 ## Consequences
 
 - The cluster must be recreated once to apply the new k3d config; `tofu apply` and Argo CD then rebuild everything.
-- Docker on the host treats registries on `127.0.0.0/8` as insecure, so `docker push harbor.localhost:9443/...` works without trusting the CA.
+- `docker push` from the Windows host needs two one-time admin steps. Docker Desktop resolves names through Windows, which does not map `*.localhost`, so the hosts file needs `127.0.0.1 harbor.localhost`. The registry token call verifies TLS even for loopback registries, so the root CA must be in the Windows Trusted Root store, and Docker Desktop must be restarted to load it. A `certs.d` folder does not work for Docker Desktop on Windows.
 - `insecure_skip_verify` is for the local cluster only. A real k3s cluster gets a trusted certificate.
 - The admin password is `tofu output -raw harbor_admin_password`.

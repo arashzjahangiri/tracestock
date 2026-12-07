@@ -24,12 +24,20 @@ Harbor is at https://harbor.localhost:9443 ([ADR 0003](../../docs/adr/0003-harbo
 
 Grafana is at https://grafana.localhost:9443. The user is `admin`, and the password is in the secret `kps-grafana` in the `observability` namespace.
 
-## Trust the local root CA
+## Trust the local root CA and reach Harbor from Windows
 
-Ingress certificates are signed by `tracestock-ca`. To stop browser warnings, export the root once and trust it for the current Windows user:
+Ingress certificates are signed by `tracestock-ca`. Browsers and `docker push` need the root CA in the Windows Trusted Root store, and Docker Desktop needs a hosts entry for `harbor.localhost`. Export the root:
 
 ```powershell
 kubectl -n cert-manager get secret tracestock-root-ca -o jsonpath='{.data.ca\.crt}' |
-  ForEach-Object { [IO.File]::WriteAllBytes("$env:TEMP\tracestock-root-ca.crt", [Convert]::FromBase64String($_)) }
-Import-Certificate -FilePath "$env:TEMP\tracestock-root-ca.crt" -CertStoreLocation Cert:\CurrentUser\Root
+  ForEach-Object { [IO.File]::WriteAllBytes("C:\Users\Public\tracestock-root-ca.crt", [Convert]::FromBase64String($_)) }
 ```
+
+Then, in an admin shell:
+
+```cmd
+certutil -addstore -f Root C:\Users\Public\tracestock-root-ca.crt
+(echo.& echo 127.0.0.1 harbor.localhost)>> C:\Windows\System32\drivers\etc\hosts
+```
+
+Restart Docker Desktop (`docker desktop restart`) so it loads the CA.
