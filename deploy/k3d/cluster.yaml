@@ -1,0 +1,30 @@
+# Local k3s cluster for TraceStock, run on Docker Desktop (ARCHITECTURE.md section 12).
+# Create: k3d cluster create --config deploy/k3d/cluster.yaml
+# Delete: k3d cluster delete tracestock
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: tracestock
+servers: 1
+agents: 1
+image: rancher/k3s:v1.35.5-k3s1
+kubeAPI:
+  host: "127.0.0.1"
+  hostIP: "127.0.0.1"
+  hostPort: "6550"
+ports:
+  - port: 9080:80
+    nodeFilters:
+      - loadbalancer
+  - port: 9443:443
+    nodeFilters:
+      - loadbalancer
+registries:
+  create:
+    name: registry.localhost
+    host: "0.0.0.0"
+    hostPort: "5000"
+options:
+  kubeconfig:
+    updateDefaultKubeconfig: true
+    switchCurrentContext: true
