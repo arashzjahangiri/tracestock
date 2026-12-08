@@ -13,4 +13,5 @@ jobs:
           echo "Runner: $RUNNER_NAME on $(hostname)"
           docker version --format 'Docker client {{.Client.Version}}, server {{.Server.Version}}'
       - name: Harbor is reachable
-        run: curl -sk -o /dev/null -w "Harbor /v2/: HTTP %{http_code}\n" https://harbor.localhost:9443/v2/
+        run: |
+          curl -sk -o /dev/null -w "Harbor /v2/: HTTP %{http_code}\n" https://harbor.localhost:9443/v2/
