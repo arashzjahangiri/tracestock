@@ -432,3 +432,111 @@ Each tool choice gets an ADR in `docs/adr/`. These decisions are open and need a
 - Aspire-generated Helm charts or hand-written charts
 - React or Angular for the planner UI
 - SeaweedFS or Garage for object storage
+
+## 15. Platform walkthrough, in plain language
+
+TraceStock runs as many small programs, called services. They live in a **Kubernetes** cluster: software that starts programs, restarts them when they crash, and connects them. Phase 1 builds the ground floor, the **platform**, so that later each service only has to say "run me".
+
+The rule behind the whole workflow: **nothing is installed by hand.** You describe what you want in files, push them to Git, and the cluster makes itself match.
+
+```mermaid
+flowchart LR
+    you["You change files<br/>and push to GitHub"] --> gh["GitHub repo<br/>(single source of truth)"]
+    gh -->|Argo CD reads it| argo["Argo CD<br/>inside the cluster"]
+    argo -->|installs and fixes| platform["Platform:<br/>cert-manager, Grafana stack, Harbor"]
+    argo -->|later| apps["TraceStock services"]
+    apps -->|telemetry| platform
+```
+
+### Step 1: a cluster on the laptop (k3d)
+
+k3d runs a small Kubernetes, k3s, inside Docker containers: one server and one agent. You can test everything for free before anything touches a real server, and k3s is the same Kubernetes the project targets. Ingress uses ports 9080/9443 because 8080 is often taken, and the API is pinned to `127.0.0.1:6550` because the default address did not answer. An **ADR** is a short note of what was decided and why; this one is [ADR 0001](docs/adr/0001-k3d-on-docker-desktop.md).
+
+### Step 2: Argo CD copies Git into the cluster
+
+Argo CD runs inside the cluster and watches the repo. When the files change, it changes the cluster to match; when someone changes the cluster by hand, it puts things back. Git becomes the single source of truth, so every change is a commit you can read, review and undo. This is **GitOps**.
+
+Argo CD cannot install itself, so **OpenTofu** (a tool that turns config files into real things) installs Argo CD once and nothing else ([ADR 0002](docs/adr/0002-argo-cd-installs-the-platform.md)). Argo CD gets one **root** app whose only job is to read `deploy/gitops/apps`; every file there is another app (the **app-of-apps** pattern). **Sync waves** set the order, wave 0 first. The repo is private, so Argo CD reads it with a read-only deploy key.
+
+### Step 3: cert-manager makes certificates (waves 0 and 1)
+
+HTTPS needs certificates. cert-manager creates and renews them, because Harbor (image pushes), Keycloak (logins) and Linkerd (encrypted service traffic) refuse to work without HTTPS. A **CA** (certificate authority) is the stamp that signs certificates. TraceStock has its own, `tracestock-ca`; once Windows trusts it, the browser and Docker trust every certificate it signs.
+
+### Step 4: observability, the cluster's eyes (waves 2 and 3)
+
+| Tool | What it keeps | Example |
+|---|---|---|
+| Prometheus | Numbers over time (metrics) | "200 requests per second" |
+| Loki | Text lines (logs) | "Order 42 failed: timeout" |
+| Tempo | One request's journey (traces) | "API → agent → database, 3 seconds" |
+| Grafana | Screens for all three | Dashboards and search |
+
+The **OTel Collector** is the single front door: every service sends all its telemetry to one address, and the Collector routes each kind to the right store. This is the base for feature C8, one trace from a stock event to the approved purchase order. A test trace, log and metric all arrived, and the log links to its trace.
+
+### Step 5: Harbor, the private image store (wave 3)
+
+A **container image** is a packaged program, ready to run. Harbor stores TraceStock's images, scans them for security holes with **Trivy**, and will check their signatures, so the cluster only runs images that were built, scanned and signed (supply chain security).
+
+The hard part was the name. `harbor.localhost:9443` must work from three places: the laptop (`docker push`, which needs a hosts-file line and the trusted CA), the cluster machines (pulls, through a fixed network gateway and a host alias), and pods (the future CI runner, through the same alias). The Harbor chart also makes random passwords on every render, and Argo CD renders on every sync, so OpenTofu makes the passwords once and keeps them ([ADR 0003](docs/adr/0003-harbor-in-cluster.md)).
+
+### Step 6: the CA survives a rebuild
+
+cert-manager used to make a new CA on every rebuild, which broke the trust on the laptop. The CA now lives in `~/.tracestock/ca`, outside the cluster and outside Git, and OpenTofu puts it into the cluster on every rebuild. Deleting the whole cluster and rebuilding it with `k3d cluster create` and `tofu apply` brings everything back in about 7 minutes, with the same CA.
+
+That rebuild is the strongest result of Phase 1 so far. Git holds the apps, OpenTofu holds the bootstrap and secrets, and `deploy/k3d/cluster.yaml` holds the cluster. Nothing lives only in the cluster.
+
+### What comes next
+
+1. **ARC:** a GitHub Actions runner inside the cluster, because GitHub's own runners cannot reach Harbor on the laptop.
+2. **A small `hello` service:** something simple to ship through the pipeline.
+3. **Workflows:** on merge, build the image, create its SBOM (a list of everything inside), sign it, push it to Harbor and bump its version in Git; Argo CD deploys it.
+4. **Demo:** one commit becomes a running service, and its trace shows in Grafana.
+
+## 16. AWS equivalents
+
+Each self-hosted tool has an AWS service that does the same job. The difference is who runs it: on AWS, AWS keeps it running, patched and backed up, and you pay for that. TraceStock self-hosts to stay free, portable and close to how these systems work inside.
+
+### Built so far
+
+| TraceStock tool | Its job | AWS equivalent | What changes on AWS |
+|---|---|---|---|
+| k3d / k3s | The Kubernetes cluster | Amazon EKS | AWS runs the control plane; nodes are EC2 |
+| Docker network, fixed subnet | Private network for the machines | VPC with subnets | You design IP ranges and routing |
+| `hostAliases`, hosts file | Turns `harbor.localhost` into an address | Route 53 private hosted zone | Real DNS names, no hosts-file hacks |
+| Traefik | Sends web traffic to the right service | ALB + AWS Load Balancer Controller | One load balancer per ingress group |
+| Argo CD | Copies Git into the cluster | EKS Capabilities: Argo CD, or Argo CD on EKS | Same GitOps idea; CodePipeline is the older non-GitOps path |
+| OpenTofu | Turns config files into real things | CloudFormation / AWS CDK | Terraform and OpenTofu are also common on AWS |
+| cert-manager + own CA | Makes HTTPS certificates | ACM (public), AWS Private CA (internal) | Public ACM certificates are trusted everywhere, no `certutil` |
+| Prometheus | Numbers over time | Amazon Managed Service for Prometheus | Same PromQL |
+| Grafana | Dashboards | Amazon Managed Grafana | Same Grafana, AWS logins |
+| Loki | Log lines | CloudWatch Logs | Different query language |
+| Tempo | Request journeys (traces) | AWS X-Ray / CloudWatch Application Signals | Also takes OTLP |
+| OTel Collector | Front door for telemetry | ADOT (AWS Distro for OpenTelemetry) | Same Collector with AWS exporters |
+| Harbor | Private image store | Amazon ECR | No pods to run, no secrets to fix |
+| Trivy (in Harbor) | Scans images | ECR scanning with Amazon Inspector | Scans on push |
+| Cosign (planned) | Signs images | AWS Signer (Notation) | Different tool, same idea |
+| `harbor-secrets` from OpenTofu | Keeps passwords out of Git | Secrets Manager + External Secrets | Rotation built in |
+| `local-path` volumes | Disk for databases and Harbor | EBS (EBS CSI driver) | Snapshots and backups built in |
+
+### Later in the plan
+
+| TraceStock tool | Its job | AWS equivalent |
+|---|---|---|
+| ARC runners | GitHub Actions runners in the cluster | CodeBuild-hosted GitHub Actions runners, or ARC on EKS |
+| Keycloak | Logins and users | Amazon Cognito |
+| Kafka | Event stream between services | Amazon MSK |
+| NATS JetStream | Fast messages between agents | SQS / SNS or EventBridge (no exact match) |
+| PostgreSQL (CloudNativePG) | Main database | RDS or Aurora PostgreSQL |
+| pgvector / Qdrant | Vector search for RAG | Aurora with pgvector, or OpenSearch |
+| SeaweedFS / Garage | Object storage | Amazon S3 |
+| DuckDB + dbt | Analytics queries | Athena or Redshift |
+| Dagster | Data pipeline scheduler | MWAA (managed Airflow) or Step Functions |
+| Ollama / vLLM / LiteLLM | Runs and routes LLMs | Amazon Bedrock, or SageMaker for your own model |
+| Llama Guard / NeMo Guardrails | AI safety checks | Bedrock Guardrails |
+| MLflow | Tracks models and experiments | SageMaker managed MLflow |
+| Langfuse | Traces LLM calls | No direct match; closest is CloudWatch generative AI observability |
+| KEDA | Scales pods on queue length | KEDA on EKS, with Karpenter for nodes |
+| Linkerd | Encrypts traffic between services | VPC Lattice (App Mesh is being retired) |
+| OpenBao | Secrets vault | Secrets Manager + KMS |
+
+Almost every AWS row removes a problem solved by hand here: ECR has no secrets to fix, ACM needs no `certutil`, and Route 53 needs no hosts file. That is what the managed price buys. The "later" rows map by job, not exact behavior; NATS and Langfuse have no true AWS twin.
