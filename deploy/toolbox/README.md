@@ -4,11 +4,7 @@ One image with every CLI the platform scripts use: OpenTofu, kubectl, Helm, k3d,
 
 ## New machine
 
-You need Docker, PowerShell 7, git, this repo and the age key.
-
-1. Put the age key at `~/.tracestock/age.key` (from your password manager).
-2. Run `pwsh deploy/k3d/up.ps1`. It builds the toolbox, creates the cluster, and OpenTofu decrypts `secrets/platform.enc.yaml`.
-3. One-time admin steps for HTTPS and `docker push`: see `deploy/gitops/README.md`.
+See [docs/new-machine.md](../../docs/new-machine.md) (Windows 11 and Kubuntu 24.04). In short: install Docker, PowerShell 7 and git, clone, run `pwsh deploy/k3d/up.ps1`. The age key is committed as `secrets/age.key`, so the repo must stay private.
 
 ## Run a tool by hand
 

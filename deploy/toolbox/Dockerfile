@@ -48,7 +48,10 @@ RUN f="sops-v${SOPS_VERSION}.linux.${TARGETARCH}"; \
     curl -fsSL "$base/sops-v${SOPS_VERSION}.checksums.txt" | grep " $f\$" | sha256sum -c -; \
     install -m 0755 "$f" /usr/local/bin/sops; rm -f ./*
 
+# Neutral, world-writable home, so the scripts can run the container as the host user on Linux
+# (files they write stay owned by that user) and as root on Docker Desktop.
 WORKDIR /work
-ENV TF_PLUGIN_CACHE_DIR=/root/.terraform.d/plugin-cache
-RUN mkdir -p "$TF_PLUGIN_CACHE_DIR" && tofu version && kubectl version --client=true && helm version --short \
+ENV HOME=/tb TF_PLUGIN_CACHE_DIR=/tb/.terraform.d/plugin-cache
+RUN mkdir -p "$TF_PLUGIN_CACHE_DIR" && chmod -R 1777 /tb \
+    && tofu version && kubectl version --client=true && helm version --short \
     && k3d version && sops --version && age --version

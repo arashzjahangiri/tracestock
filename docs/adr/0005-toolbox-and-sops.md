@@ -19,7 +19,7 @@ Setting up a machine needed many host installs (k3d, OpenTofu, Helm, kubectl, so
 
 One image (`deploy/toolbox/Dockerfile`) holds every CLI, pinned and checksum-verified. The scripts run each tool through `docker run`. Secrets are encrypted with SOPS and age into `secrets/platform.enc.yaml`; OpenTofu decrypts them with the `carlpett/sops` provider.
 
-- Pros: a new machine needs only Docker, PowerShell, git, the repo and one age key; same versions everywhere; every secret is versioned.
+- Pros: a new machine needs only Docker, PowerShell 7 and git; same versions everywhere; every secret is versioned.
 - Cons: about 2 s more per tool call; if the age key leaks, every secret in the file leaks.
 
 ## Decision
@@ -33,7 +33,7 @@ Use Option 2. A later Dev Container can reuse the same image.
 
 ## Consequences
 
-- `~/.tracestock/age.key` is the only secret to carry. Keep a copy in a password manager.
+- The age key is committed as `secrets/age.key` (owner's decision, 2026-12-08), so a fresh clone needs nothing else; `up.ps1` copies it to `~/.tracestock/age.key`. As a result, **read access to the repo is read access to every secret**; the repo must stay private. Before the repo is shared or made public: remove the key, rotate the age key, re-encrypt, and rotate every secret in `secrets/platform.enc.yaml`.
 - Decrypted values also land in the local Tofu state, which is not committed.
 - Rotating a secret means `sops edit secrets/platform.enc.yaml`, commit, `tofu apply`.
 - Per-machine admin steps remain: the hosts entry and trusting the root CA (`deploy/gitops/README.md`).

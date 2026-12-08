@@ -9,8 +9,12 @@ param([switch]$Recreate)
 . "$PSScriptRoot/common.ps1"
 $started = Get-Date
 
-if (-not (Test-Path (Join-Path $TraceStockHome 'age.key'))) {
-    throw "Missing $TraceStockHome/age.key. It decrypts secrets/platform.enc.yaml; see deploy/toolbox/README.md."
+# The age key is committed in secrets/age.key (ADR 0005), so a fresh clone sets itself up.
+$ageKey = Join-Path $TraceStockHome 'age.key'
+if (-not (Test-Path $ageKey)) {
+    New-Item -ItemType Directory -Force $TraceStockHome | Out-Null
+    Copy-Item (Join-Path $RepoRoot 'secrets/age.key') $ageKey
+    Write-Step "Copied secrets/age.key to $ageKey"
 }
 
 New-MissingCaches

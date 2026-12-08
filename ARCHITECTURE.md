@@ -479,7 +479,7 @@ The **OTel Collector** is the single front door: every service sends all its tel
 
 A **container image** is a packaged program, ready to run. Harbor stores TraceStock's images, scans them for security holes with **Trivy**, and will check their signatures, so the cluster only runs images that were built, scanned and signed (supply chain security).
 
-The hard part was the name. `harbor.localhost:9443` must work from three places: the laptop (`docker push`, which needs a hosts-file line and the trusted CA), the cluster machines (pulls, through a fixed network gateway and a host alias), and pods (the future CI runner, through the same alias). The Harbor chart also makes random passwords on every render, and Argo CD renders on every sync, so OpenTofu makes the passwords once and keeps them ([ADR 0003](docs/adr/0003-harbor-in-cluster.md)).
+The hard part was the name. `harbor.localhost:9443` must work from three places: the laptop (`docker push`, which needs a hosts-file line and the trusted CA), the cluster machines (pulls, through `127.0.0.1` on each node), and pods (the CI runners, through a DNS rewrite to Traefik). Traefik listens on the same ports inside the cluster as on the laptop, and the laptop publishes them on `127.0.0.1` only, so nothing is reachable from the local network ([ADR 0006](docs/adr/0006-loopback-ports-and-in-cluster-routing.md)). The Harbor chart also makes random passwords on every render, and Argo CD renders on every sync, so OpenTofu makes the passwords once and keeps them ([ADR 0003](docs/adr/0003-harbor-in-cluster.md)).
 
 ### Step 6: the CA survives a rebuild
 

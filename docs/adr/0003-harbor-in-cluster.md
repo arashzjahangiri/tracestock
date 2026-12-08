@@ -1,6 +1,6 @@
 # 3. Run Harbor in the cluster at harbor.localhost:9443
 
-- Status: Accepted
+- Status: Accepted; routing superseded by [ADR 0006](0006-loopback-ports-and-in-cluster-routing.md)
 - Date: 2026-12-07
 - Related: [ADR 0001](0001-k3d-on-docker-desktop.md), [ADR 0002](0002-argo-cd-installs-the-platform.md)
 

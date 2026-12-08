@@ -9,8 +9,9 @@ $NetworkName = "k3d-$ClusterName"
 $RepoRoot = (Resolve-Path "$PSScriptRoot/../..").Path
 $TraceStockHome = Join-Path $HOME '.tracestock'
 $ToolboxDir = Join-Path $RepoRoot 'deploy/toolbox'
-# Kubeconfig for the toolbox: same cluster, reached through host.docker.internal.
-$ToolboxKubeconfig = '/root/.tracestock/kubeconfig'
+# Kubeconfig for the toolbox. On Linux the toolbox uses the host network and reaches the API at
+# 127.0.0.1:6550; on Docker Desktop it goes through host.docker.internal.
+$ToolboxKubeconfig = '/tb/.tracestock/kubeconfig'
 
 # Pull-through caches outside the cluster, so a recreate pulls images from local disk.
 $Caches = @(
@@ -47,18 +48,22 @@ function Get-ToolboxImage {
 }
 $ToolboxImage = Get-ToolboxImage
 
-# Runs one CLI in the toolbox, with the repo at /work and ~/.tracestock at /root/.tracestock.
+# Runs one CLI in the toolbox, with the repo at /work and ~/.tracestock at /tb/.tracestock.
 # k3d gets the host kubeconfig (so host tools keep working); everything else uses the toolbox one.
 function Invoke-Tool {
     param([Parameter(Mandatory)][string]$Tool, [string[]]$Arguments, [string]$WorkDir = '')
     New-Item -ItemType Directory -Force $TraceStockHome, (Join-Path $HOME '.kube') | Out-Null
     $run = @('run', '--rm', '-i',
         '-v', "${RepoRoot}:/work", '-w', "/work/$WorkDir",
-        '-v', "${TraceStockHome}:/root/.tracestock",
-        '-v', "$(Join-Path $HOME '.kube'):/root/.kube",
+        '-v', "${TraceStockHome}:/tb/.tracestock",
+        '-v', "$(Join-Path $HOME '.kube'):/tb/.kube",
         '-v', '/var/run/docker.sock:/var/run/docker.sock',
-        '-v', 'tracestock-tofu-plugins:/root/.terraform.d/plugin-cache',
-        '-e', 'SOPS_AGE_KEY_FILE=/root/.tracestock/age.key')
+        '-v', 'tracestock-tofu-plugins:/tb/.terraform.d/plugin-cache',
+        '-e', 'SOPS_AGE_KEY_FILE=/tb/.tracestock/age.key')
+    if ($IsLinux) {
+        # Own user, so written files stay yours; the socket's group, so Docker still works.
+        $run += @('--network', 'host', '-u', "$(id -u):$(id -g)", '--group-add', "$(stat -c %g /var/run/docker.sock)")
+    }
     if ($Tool -ne 'k3d') {
         $run += @('-e', "KUBECONFIG=$ToolboxKubeconfig", '-e', "TF_VAR_kubeconfig_path=$ToolboxKubeconfig")
     }
@@ -67,7 +72,9 @@ function Invoke-Tool {
 
 function Update-ToolboxKubeconfig {
     $config = (Invoke-Tool k3d @('kubeconfig', 'get', $ClusterName)) -join "`n"
-    $config = $config.Replace('https://127.0.0.1:6550', 'https://host.docker.internal:6550')
+    if (-not $IsLinux) {
+        $config = $config.Replace('https://127.0.0.1:6550', 'https://host.docker.internal:6550')
+    }
     [IO.File]::WriteAllText((Join-Path $TraceStockHome 'kubeconfig'), $config + "`n")
 }
 

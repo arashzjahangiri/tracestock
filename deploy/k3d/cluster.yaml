@@ -1,6 +1,5 @@
-# Local k3s cluster for TraceStock, run on Docker Desktop (ARCHITECTURE.md section 12).
-# Create: k3d cluster create --config deploy/k3d/cluster.yaml
-# Delete: k3d cluster delete tracestock
+# Local k3s cluster for TraceStock (ARCHITECTURE.md section 12). Start, repair or recreate it with
+# deploy/k3d/up.ps1, which runs k3d from the toolbox image.
 apiVersion: k3d.io/v1alpha5
 kind: Simple
 metadata:
@@ -12,24 +11,61 @@ kubeAPI:
   host: "127.0.0.1"
   hostIP: "127.0.0.1"
   hostPort: "6550"
+# Traefik listens on 9080/9443 inside the cluster too (files: below), so one name and port work
+# everywhere, and the host publishes them on loopback only, never on the LAN (ADR 0006).
 ports:
-  - port: 9080:80
+  - port: 127.0.0.1:9080:9080
     nodeFilters:
       - loadbalancer
-  - port: 9443:443
+  - port: 127.0.0.1:9443:9443
     nodeFilters:
       - loadbalancer
-# Fixed subnet, so the gateway is always 172.28.0.1. From a node, the gateway reaches the
-# host's published ports, so harbor.localhost:9443 means the same thing on the host and in the cluster (ADR 0003).
+# k3s's service load balancer serves Traefik's 9080/9443 on every node, so on a node
+# harbor.localhost is simply 127.0.0.1. Pods get the Traefik Service instead, through the
+# CoreDNS rewrite below, which runs before these host entries (ADR 0006).
 subnet: "172.28.0.0/16"
 hostAliases:
-  - ip: 172.28.0.1
+  - ip: 127.0.0.1
     hostnames:
       - harbor.localhost
+files:
+  - description: In pods, harbor.localhost resolves to the Traefik Service
+    destination: k3s-manifests-custom/coredns-harbor.yaml
+    nodeFilters:
+      - server:*
+    source: |
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: coredns-custom
+        namespace: kube-system
+      data:
+        harbor.override: |
+          rewrite stop {
+            name exact harbor.localhost traefik.kube-system.svc.cluster.local
+            answer auto
+          }
+  - description: Traefik entrypoints on 9080/9443, the same ports the host uses
+    destination: k3s-manifests-custom/traefik-ports.yaml
+    nodeFilters:
+      - server:*
+    source: |
+      apiVersion: helm.cattle.io/v1
+      kind: HelmChartConfig
+      metadata:
+        name: traefik
+        namespace: kube-system
+      spec:
+        valuesContent: |-
+          ports:
+            web:
+              exposedPort: 9080
+            websecure:
+              exposedPort: 9443
 registries:
   create:
     name: registry.localhost
-    host: "0.0.0.0"
+    host: "127.0.0.1"
     hostPort: "5000"
   # Pull-through caches created by up.ps1. They live outside the cluster, so a recreate pulls from local disk.
   use:
