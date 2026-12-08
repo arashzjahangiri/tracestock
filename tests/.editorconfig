@@ -1,0 +1,3 @@
+# Test names use Method_Expectation, so underscores are allowed here.
+[*.cs]
+dotnet_diagnostic.CA1707.severity = none

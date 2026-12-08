@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <RootNamespace>TraceStock.Ingestion.Api</RootNamespace>
+    <!-- `dotnet publish /t:PublishContainer` builds the image; no Dockerfile. Chiseled: no shell, non-root. -->
+    <ContainerRepository>tracestock/ingestion-api</ContainerRepository>
+    <ContainerFamily>noble-chiseled</ContainerFamily>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ServiceDefaults\ServiceDefaults.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Ingestion.Api.Tests" />
+  </ItemGroup>
+
+</Project>

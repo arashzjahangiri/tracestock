@@ -1,0 +1,116 @@
+# Second stage, run by deploy/k3d/up.ps1 once Argo CD reports Harbor healthy: the `tracestock`
+# project and the CI robot account. Harbor does not exist yet when the main module bootstraps.
+terraform {
+  required_version = ">= 1.10"
+
+  required_providers {
+    harbor = {
+      source  = "goharbor/harbor"
+      version = "~> 3.12"
+    }
+    kubernetes = {
+      source  = "hashicorp/kubernetes"
+      version = ">= 2.36"
+    }
+    random = {
+      source  = "hashicorp/random"
+      version = "~> 3.7"
+    }
+  }
+}
+
+variable "harbor_api_url" {
+  description = "Where the toolbox reaches Traefik; up.ps1 sets it per OS. Requests carry Host: harbor.localhost."
+  type        = string
+}
+
+variable "kubeconfig_path" {
+  type    = string
+  default = "~/.kube/config"
+}
+
+variable "kube_context" {
+  type    = string
+  default = "k3d-tracestock"
+}
+
+locals {
+  harbor_host = "harbor.localhost"
+  registry    = "${local.harbor_host}:9443"
+}
+
+data "terraform_remote_state" "platform" {
+  backend = "local"
+  config = {
+    path = "${path.module}/../terraform.tfstate"
+  }
+}
+
+provider "harbor" {
+  url      = var.harbor_api_url
+  username = "admin"
+  password = data.terraform_remote_state.platform.outputs.harbor_admin_password
+  insecure = true
+  headers = {
+    Host = local.harbor_host
+  }
+}
+
+provider "kubernetes" {
+  config_path    = pathexpand(var.kubeconfig_path)
+  config_context = var.kube_context
+}
+
+# Public, so the nodes pull without a pull secret. Every push is scanned and gets an SBOM.
+resource "harbor_project" "tracestock" {
+  name                   = "tracestock"
+  public                 = true
+  vulnerability_scanning = true
+  auto_sbom_generation   = true
+}
+
+resource "random_password" "ci_robot" {
+  length  = 32
+  special = false
+}
+
+resource "harbor_robot_account" "ci" {
+  name        = "ci"
+  description = "Pushes images, signatures and SBOMs from the ARC runners"
+  level       = "project"
+  # Write-only: sent to Harbor but never stored in Tofu state. Bump the version to rotate.
+  secret_wo         = random_password.ci_robot.result
+  secret_wo_version = 1
+
+  permissions {
+    kind      = "project"
+    namespace = harbor_project.tracestock.name
+
+    access {
+      action   = "push"
+      resource = "repository"
+    }
+    access {
+      action   = "pull"
+      resource = "repository"
+    }
+  }
+}
+
+# Read by the CI workflows on the in-cluster runners (task 9).
+resource "kubernetes_secret_v1" "ci_robot" {
+  metadata {
+    name      = "harbor-robot-ci"
+    namespace = "arc-runners"
+  }
+
+  data = {
+    registry = local.registry
+    username = harbor_robot_account.ci.full_name
+    password = random_password.ci_robot.result
+  }
+}
+
+output "ci_robot_username" {
+  value = harbor_robot_account.ci.full_name
+}

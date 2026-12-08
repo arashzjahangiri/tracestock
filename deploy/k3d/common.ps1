@@ -65,7 +65,9 @@ function Invoke-Tool {
         $run += @('--network', 'host', '-u', "$(id -u):$(id -g)", '--group-add', "$(stat -c %g /var/run/docker.sock)")
     }
     if ($Tool -ne 'k3d') {
-        $run += @('-e', "KUBECONFIG=$ToolboxKubeconfig", '-e', "TF_VAR_kubeconfig_path=$ToolboxKubeconfig")
+        $harborApi = if ($IsLinux) { 'https://127.0.0.1:9443' } else { 'https://host.docker.internal:9443' }
+        $run += @('-e', "KUBECONFIG=$ToolboxKubeconfig", '-e', "TF_VAR_kubeconfig_path=$ToolboxKubeconfig",
+            '-e', "TF_VAR_harbor_api_url=$harborApi")
     }
     Invoke-Native docker ($run + @($ToolboxImage, $Tool) + $Arguments)
 }

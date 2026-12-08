@@ -466,13 +466,13 @@ Each tool choice gets an ADR in `docs/adr/`. Accepted so far:
 | [0004](docs/adr/0004-arc-runners-with-dind.md) | In-cluster GitHub Actions runners with Docker-in-Docker |
 | [0005](docs/adr/0005-toolbox-and-sops.md) | Toolbox image for every CLI, and SOPS + age for secrets |
 | [0006](docs/adr/0006-loopback-ports-and-in-cluster-routing.md) | Loopback-only ports, with Traefik on 9080/9443 inside the cluster |
+| [0007](docs/adr/0007-hand-written-helm-charts.md) | Hand-written Helm charts per service |
 
 These decisions are open and need an ADR first:
 
 - pgvector or Qdrant for vector search
 - Kafka for domain events and NATS for agent messaging: why both
 - Marten event sourcing for proposals
-- Aspire-generated Helm charts or hand-written charts
 - React or Angular for the planner UI
 - SeaweedFS or Garage for object storage
 

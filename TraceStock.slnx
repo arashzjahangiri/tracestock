@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Ingestion.Api/Ingestion.Api.csproj" />
+    <Project Path="src/ServiceDefaults/ServiceDefaults.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Ingestion.Api.Tests/Ingestion.Api.Tests.csproj" />
+  </Folder>
+</Solution>

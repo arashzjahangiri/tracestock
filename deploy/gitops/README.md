@@ -14,6 +14,7 @@ Sync waves set the order:
 | 2 | `kube-prometheus-stack` (Prometheus, Grafana), `loki`, `tempo` |
 | 3 | `otel-collector` (one OTLP endpoint: `otel-collector.observability:4317` gRPC, `:4318` HTTP), `harbor`, `arc-controller` |
 | 4 | `arc-runners` (runner scale set `tracestock-k3d`, [ADR 0004](../../docs/adr/0004-arc-runners-with-dind.md)) |
+| 10 | TraceStock services: `ingestion-api` (charts in `deploy/helm`, [ADR 0007](../../docs/adr/0007-hand-written-helm-charts.md)) |
 
 Platform charts take their values from `platform/<area>/<app>.yaml` through a second `ref: values` source, so the same file can be rendered locally:
 

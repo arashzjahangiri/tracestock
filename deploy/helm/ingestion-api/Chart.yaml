@@ -1,0 +1,5 @@
+apiVersion: v2
+name: ingestion-api
+description: TraceStock ingestion API (feature F2); a skeleton until the import endpoints land.
+type: application
+version: 0.1.0

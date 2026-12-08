@@ -1,0 +1,20 @@
+image:
+  repository: harbor.localhost:9443/tracestock/ingestion-api
+  # The CI release workflow updates this tag (task 9).
+  tag: dev-04fcf7a
+
+replicas: 1
+
+ingress:
+  host: ingestion.localhost
+
+otel:
+  endpoint: http://otel-collector.observability:4318
+  serviceName: ingestion-api
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 96Mi
+  limits:
+    memory: 256Mi
