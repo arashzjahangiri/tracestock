@@ -467,6 +467,7 @@ Each tool choice gets an ADR in `docs/adr/`. Accepted so far:
 | [0005](docs/adr/0005-toolbox-and-sops.md) | Toolbox image for every CLI, and SOPS + age for secrets |
 | [0006](docs/adr/0006-loopback-ports-and-in-cluster-routing.md) | Loopback-only ports, with Traefik on 9080/9443 inside the cluster |
 | [0007](docs/adr/0007-hand-written-helm-charts.md) | Hand-written Helm charts per service |
+| [0008](docs/adr/0008-ci-cd-pipeline.md) | CI/CD: test, build, sign with cosign, deploy through Git |
 
 These decisions are open and need an ADR first:
 

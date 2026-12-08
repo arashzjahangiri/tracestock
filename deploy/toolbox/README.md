@@ -1,6 +1,6 @@
 # toolbox
 
-One image with every CLI the platform scripts use: OpenTofu, kubectl, Helm, k3d, sops and age ([ADR 0005](../../docs/adr/0005-toolbox-and-sops.md)). Versions are pinned in the `Dockerfile`, and each download is checked against the publisher's checksum. `deploy/k3d/common.ps1` builds it on first use and runs every tool through it.
+One image with every CLI the platform scripts use: OpenTofu, kubectl, Helm, k3d, sops, age and cosign ([ADR 0005](../../docs/adr/0005-toolbox-and-sops.md)). Versions are pinned in the `Dockerfile`, and each download is checked against the publisher's checksum. `deploy/k3d/common.ps1` builds it on first use and runs every tool through it.
 
 ## New machine
 

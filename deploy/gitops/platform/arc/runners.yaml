@@ -12,6 +12,20 @@ maxRunners: 2
 containerMode:
   type: dind
 
+# Release jobs read the Harbor robot and the signing material as env vars; both Secrets come from
+# OpenTofu (deploy/tofu/harbor, deploy/tofu/arc.tf), so they never become GitHub secrets (ADR 0008).
+template:
+  spec:
+    containers:
+      - name: runner
+        image: ghcr.io/actions/actions-runner:2.338.2
+        command: ["/home/runner/run.sh"]
+        envFrom:
+          - secretRef:
+              name: harbor-robot-ci
+          - secretRef:
+              name: ci-signing
+
 controllerServiceAccount:
   namespace: arc-systems
   name: arc-gha-rs-controller

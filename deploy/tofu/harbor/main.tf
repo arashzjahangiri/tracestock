@@ -62,11 +62,14 @@ provider "kubernetes" {
 }
 
 # Public, so the nodes pull without a pull secret. Every push is scanned and gets an SBOM.
+# Pulls are refused for images without a cosign signature or with a Critical vulnerability (ADR 0008).
 resource "harbor_project" "tracestock" {
-  name                   = "tracestock"
-  public                 = true
-  vulnerability_scanning = true
-  auto_sbom_generation   = true
+  name                        = "tracestock"
+  public                      = true
+  vulnerability_scanning      = true
+  auto_sbom_generation        = true
+  enable_content_trust_cosign = true
+  deployment_security         = "critical"
 }
 
 resource "random_password" "ci_robot" {
@@ -97,7 +100,7 @@ resource "harbor_robot_account" "ci" {
   }
 }
 
-# Read by the CI workflows on the in-cluster runners (task 9).
+# Loaded as env vars into the ARC runner pods (deploy/gitops/platform/arc/runners.yaml).
 resource "kubernetes_secret_v1" "ci_robot" {
   metadata {
     name      = "harbor-robot-ci"
@@ -105,9 +108,9 @@ resource "kubernetes_secret_v1" "ci_robot" {
   }
 
   data = {
-    registry = local.registry
-    username = harbor_robot_account.ci.full_name
-    password = random_password.ci_robot.result
+    HARBOR_REGISTRY = local.registry
+    HARBOR_USERNAME = harbor_robot_account.ci.full_name
+    HARBOR_PASSWORD = random_password.ci_robot.result
   }
 }
 

@@ -19,3 +19,17 @@ resource "kubernetes_secret_v1" "arc_github_app" {
     github_app_private_key     = local.secrets["github_app.private_key"]
   }
 }
+
+# Signing material for release jobs, loaded as env vars into the runner pods (ADR 0008).
+resource "kubernetes_secret_v1" "ci_signing" {
+  metadata {
+    name      = "ci-signing"
+    namespace = kubernetes_namespace_v1.arc_runners.metadata[0].name
+  }
+
+  data = {
+    COSIGN_PRIVATE_KEY = local.secrets["cosign.private_key"]
+    COSIGN_PASSWORD    = local.secrets["cosign.password"]
+    TRACESTOCK_ROOT_CA = local.secrets["root_ca.crt"]
+  }
+}

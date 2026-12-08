@@ -39,4 +39,4 @@ An attempt to point nodes at the server's IP failed: the server's address depend
 ## Consequences
 
 - The API (6550), ingress (9080/9443) and the local registry (5000) listen on loopback only.
-- `curl` maps every `*.localhost` name to `127.0.0.1` without DNS; in pods, pass it the DNS answer with `--resolve` (see `.github/workflows/arc-smoke.yml`).
+- `curl` maps every `*.localhost` name to `127.0.0.1` without DNS; in pods, pass it the DNS answer: `curl --resolve "harbor.localhost:9443:$(getent hosts harbor.localhost | cut -d' ' -f1)" ...`.

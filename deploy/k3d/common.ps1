@@ -64,6 +64,10 @@ function Invoke-Tool {
         # Own user, so written files stay yours; the socket's group, so Docker still works.
         $run += @('--network', 'host', '-u', "$(id -u):$(id -g)", '--group-add', "$(stat -c %g /var/run/docker.sock)")
     }
+    else {
+        # Docker Desktop: harbor.localhost:9443 is published on the host, reached through host-gateway.
+        $run += @('--add-host', 'harbor.localhost:host-gateway')
+    }
     if ($Tool -ne 'k3d') {
         $harborApi = if ($IsLinux) { 'https://127.0.0.1:9443' } else { 'https://host.docker.internal:9443' }
         $run += @('-e', "KUBECONFIG=$ToolboxKubeconfig", '-e', "TF_VAR_kubeconfig_path=$ToolboxKubeconfig",
