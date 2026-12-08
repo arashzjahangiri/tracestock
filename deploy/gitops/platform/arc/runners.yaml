@@ -7,10 +7,8 @@ githubConfigSecret: arc-github-app
 minRunners: 0
 maxRunners: 2
 
-# Each runner pod gets its own Docker daemon, so workflows can `docker build` and push to Harbor.
-# Privileged; a move to rootless BuildKit is planned (ADR 0004).
-containerMode:
-  type: dind
+# No Docker-in-Docker: the release job builds with the .NET SDK and signs with cosign, so runner
+# pods stay unprivileged. Jobs that need Docker run on GitHub-hosted runners (ADR 0009).
 
 # Release jobs read the Harbor robot and the signing material as env vars; both Secrets come from
 # OpenTofu (deploy/tofu/harbor, deploy/tofu/arc.tf), so they never become GitHub secrets (ADR 0008).

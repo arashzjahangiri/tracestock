@@ -2,7 +2,8 @@
 
   <PropertyGroup>
     <RootNamespace>TraceStock.Ingestion.Api</RootNamespace>
-    <!-- `dotnet publish /t:PublishContainer` builds the image; no Dockerfile. Chiseled: no shell, non-root. -->
+    <!-- `dotnet publish /t:PublishContainer` builds the image; no Dockerfile. Ubuntu chiseled:
+         no shell, non-root (ADR 0009). -->
     <ContainerRepository>tracestock/ingestion-api</ContainerRepository>
     <ContainerFamily>noble-chiseled</ContainerFamily>
   </PropertyGroup>

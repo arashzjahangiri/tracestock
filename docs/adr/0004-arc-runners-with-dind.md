@@ -1,6 +1,6 @@
 # 4. In-cluster GitHub Actions runners with Docker-in-Docker
 
-- Status: Accepted
+- Status: Accepted; Docker-in-Docker removed by [ADR 0009](0009-base-image-and-vulnerability-loop.md)
 - Date: 2026-12-08
 - Related: [ADR 0003](0003-harbor-in-cluster.md)
 

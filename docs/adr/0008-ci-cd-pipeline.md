@@ -27,7 +27,7 @@ A change to a service must reach the cluster without manual steps, and the clust
 Use Option 1, with these choices:
 
 - **Pull requests** (`ci.yml`) build and test on GitHub-hosted runners: isolated, free, no Harbor needed.
-- **Main** (`release.yml`) runs on `tracestock-k3d`: test, then `dotnet publish /t:PublishContainer` pushes the image to Harbor as `robot$tracestock+ci` (no Docker needed), tagged `sha-<commit>`.
+- **Main** (`release.yml`) runs on `tracestock-k3d`: test, then `dotnet publish /t:PublishContainer` pushes the image to Harbor as `robot$tracestock+ci` (no Docker needed), tagged `sha-<commit>-r<run number>`. It also runs weekly to pick up base-image fixes ([ADR 0009](0009-base-image-and-vulnerability-loop.md)).
 - **Signing** uses a cosign key pair, not keyless: keyless would publish image names of a private repo to Sigstore's public log. The private key and its password are in `secrets/platform.enc.yaml`; the public key is `deploy/cosign/cosign.pub`. `deploy/cosign/signing-config.json` lists no log servers, so cosign v3 signs without a transparency log. Images are signed by digest.
 - **SBOM**: Harbor generates one on every push, so Syft is not used.
 - **Enforcement**: the Harbor project `tracestock` refuses to serve images without a cosign signature or with a Critical vulnerability. Tested: an unsigned image fails with `412 Precondition Failed`, while the pipeline's own push-then-sign still works. A plain `docker push` into this project now fails too, because Docker checks the manifest first; only CI pushes there.

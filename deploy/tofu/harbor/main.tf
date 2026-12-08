@@ -72,6 +72,12 @@ resource "harbor_project" "tracestock" {
   deployment_security         = "critical"
 }
 
+# Re-scan every stored image daily: new CVEs appear for packages an image already contains (ADR 0009).
+resource "harbor_interrogation_services" "trivy" {
+  default_scanner           = "Trivy"
+  vulnerability_scan_policy = "Daily"
+}
+
 resource "random_password" "ci_robot" {
   length  = 32
   special = false

@@ -463,11 +463,12 @@ Each tool choice gets an ADR in `docs/adr/`. Accepted so far:
 | [0001](docs/adr/0001-k3d-on-docker-desktop.md) | Run the local k3d cluster on Docker Desktop |
 | [0002](docs/adr/0002-argo-cd-installs-the-platform.md) | OpenTofu installs only Argo CD; Argo CD installs the platform |
 | [0003](docs/adr/0003-harbor-in-cluster.md) | Run Harbor in the cluster (routing superseded by 0006) |
-| [0004](docs/adr/0004-arc-runners-with-dind.md) | In-cluster GitHub Actions runners with Docker-in-Docker |
+| [0004](docs/adr/0004-arc-runners-with-dind.md) | In-cluster GitHub Actions runners (Docker-in-Docker later removed by 0009) |
 | [0005](docs/adr/0005-toolbox-and-sops.md) | Toolbox image for every CLI, and SOPS + age for secrets |
 | [0006](docs/adr/0006-loopback-ports-and-in-cluster-routing.md) | Loopback-only ports, with Traefik on 9080/9443 inside the cluster |
 | [0007](docs/adr/0007-hand-written-helm-charts.md) | Hand-written Helm charts per service |
 | [0008](docs/adr/0008-ci-cd-pipeline.md) | CI/CD: test, build, sign with cosign, deploy through Git |
+| [0009](docs/adr/0009-base-image-and-vulnerability-loop.md) | Ubuntu chiseled base, weekly rebuild + daily re-scan, runners without Docker |
 
 These decisions are open and need an ADR first:
 
@@ -531,7 +532,7 @@ That rebuild is the strongest result of Phase 1 so far. Git holds the apps, Open
 
 ### Step 7: CI runners inside the cluster (ARC, wave 4)
 
-GitHub's own runners live in GitHub's cloud and cannot reach Harbor on the laptop. **Actions Runner Controller (ARC)** runs runners inside the cluster instead. A small listener pod asks GitHub "any jobs for `tracestock-k3d`?"; when one waits, ARC starts a runner pod with its own Docker daemon, the job runs, and the pod is deleted. The listener proves who it is with a **GitHub App** (`tracestock-arc-arashzj`): it may only see jobs and register runners on this one repo, and its tokens expire after an hour ([ADR 0004](docs/adr/0004-arc-runners-with-dind.md)). The laptop always calls GitHub; GitHub never calls the laptop.
+GitHub's own runners live in GitHub's cloud and cannot reach Harbor on the laptop. **Actions Runner Controller (ARC)** runs runners inside the cluster instead. A small listener pod asks GitHub "any jobs for `tracestock-k3d`?"; when one waits, ARC starts an unprivileged runner pod, the job runs, and the pod is deleted. Jobs that need Docker run on GitHub's own runners instead ([ADR 0009](docs/adr/0009-base-image-and-vulnerability-loop.md)). The listener proves who it is with a **GitHub App** (`tracestock-arc-arashzj`): it may only see jobs and register runners on this one repo, and its tokens expire after an hour ([ADR 0004](docs/adr/0004-arc-runners-with-dind.md)). The laptop always calls GitHub; GitHub never calls the laptop.
 
 ### Step 8: same tools and secrets on every machine
 
