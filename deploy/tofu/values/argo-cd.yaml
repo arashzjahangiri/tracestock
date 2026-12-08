@@ -6,6 +6,8 @@ configs:
   params:
     server.insecure: true
   cm:
+    # Check Git every 30 s instead of 180 s; deploy/k3d/sync.ps1 forces an immediate check.
+    timeout.reconciliation: 30s
     # Health for child Applications, so sync waves in the app-of-apps wait for them.
     resource.customizations.health.argoproj.io_Application: |
       hs = {}

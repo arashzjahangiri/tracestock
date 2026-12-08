@@ -390,6 +390,8 @@ There are three ways to run TraceStock locally. Each serves a different purpose,
 
 ### Decision: k3d runs on Docker Desktop (Option 1)
 
+Day to day, `pwsh deploy/k3d/up.ps1` starts, repairs or recreates the cluster, and `pwsh deploy/k3d/sync.ps1` applies a pushed commit and waits for it. Image pull-through caches keep rebuilds fast. See [deploy/k3d/README.md](deploy/k3d/README.md).
+
 Decided on 2026-12-07 in [ADR 0001](docs/adr/0001-k3d-on-docker-desktop.md). The cluster is defined in `deploy/k3d/cluster.yaml`: 1 server, 1 agent, k3s `v1.35.5-k3s1`, Traefik as ingress, and a local registry `registry.localhost:5000` until Harbor runs. Ingress is on host ports 9080/9443 because 8080 is often taken by other local containers. The API server is pinned to `127.0.0.1:6550`, because on Windows `host.docker.internal` can resolve to an address that does not answer. Option 2 stays below for reference; switching later only means running the same config inside WSL.
 
 | | Option 1: Docker Desktop on Windows | Option 2: Docker Engine in WSL (Ubuntu 24.04) |

@@ -1,0 +1,18 @@
+# k3d
+
+The local cluster `tracestock` (ADR 0001, ADR 0003). Two scripts cover every day-to-day action, and both stop at the first error.
+
+| When | Run | Typical time |
+|---|---|---|
+| Any time, or after a reboot / Docker restart | `pwsh deploy/k3d/up.ps1` | 4 s if healthy, about 1 min after a Docker restart |
+| Start from scratch | `pwsh deploy/k3d/up.ps1 -Recreate` | 5–7 min with warm caches, about 9 min cold |
+| After `git push` | `pwsh deploy/k3d/sync.ps1` | under 1 min when nothing fails |
+
+## Why the scripts exist
+
+- **Restart order.** Docker restarts containers in random order, and another container can take the server's fixed IP `172.28.0.3`. `up.ps1` turns Docker's auto-restart off for the cluster and starts the server first.
+- **No waiting forever.** `k3d cluster start` waits forever by default; the scripts pass `--timeout` and cap every wait.
+- **Faster rebuilds.** Four pull-through caches (`docker.io`, `quay.io`, `ghcr.io`, `registry.k8s.io`) run outside the cluster on ports 5101–5104, with their data in the Docker volumes `tracestock-*-cache`. A recreate pulls images from local disk.
+- **Faster GitOps.** Argo CD checks Git every 30 s, and `sync.ps1` forces an immediate check, then waits until every app has reconciled the pushed commit.
+
+k3s runs with `--disable-network-policy`: its network policy controller hit a netlink race after a Docker restart and shut k3s down. NetworkPolicies are not enforced on the local cluster.

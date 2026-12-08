@@ -31,13 +31,39 @@ registries:
     name: registry.localhost
     host: "0.0.0.0"
     hostPort: "5000"
+  # Pull-through caches created by up.ps1. They live outside the cluster, so a recreate pulls from local disk.
+  use:
+    - k3d-docker-io-cache:5000
+    - k3d-quay-io-cache:5000
+    - k3d-ghcr-io-cache:5000
+    - k3d-registry-k8s-io-cache:5000
   # The Harbor certificate comes from the in-cluster CA, which does not exist yet when the nodes start.
   config: |
+    mirrors:
+      docker.io:
+        endpoint:
+          - http://k3d-docker-io-cache:5000
+      quay.io:
+        endpoint:
+          - http://k3d-quay-io-cache:5000
+      ghcr.io:
+        endpoint:
+          - http://k3d-ghcr-io-cache:5000
+      registry.k8s.io:
+        endpoint:
+          - http://k3d-registry-k8s-io-cache:5000
     configs:
       "harbor.localhost:9443":
         tls:
           insecure_skip_verify: true
 options:
+  k3s:
+    extraArgs:
+      # k3s's network policy controller reads the interfaces too early after a Docker restart,
+      # hits a netlink race and shuts k3s down. NetworkPolicies are not enforced locally.
+      - arg: --disable-network-policy
+        nodeFilters:
+          - server:*
   kubeconfig:
     updateDefaultKubeconfig: true
     switchCurrentContext: true
