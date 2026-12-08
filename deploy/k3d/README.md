@@ -1,6 +1,6 @@
 # k3d
 
-The local cluster `tracestock` (ADR 0001, ADR 0003). Two scripts cover every day-to-day action, and both stop at the first error.
+The local cluster `tracestock` (ADR 0001, ADR 0003). Two scripts cover every day-to-day action, and both stop at the first error. They run every CLI in the toolbox image, so the host needs only Docker, PowerShell 7, git and `~/.tracestock/age.key` ([deploy/toolbox](../toolbox/README.md)).
 
 | When | Run | Typical time |
 |---|---|---|

@@ -21,7 +21,7 @@ Platform charts take their values from `platform/<area>/<app>.yaml` through a se
 helm template loki grafana-community/loki --version 21.6.6 -f deploy/gitops/platform/observability/loki.yaml
 ```
 
-Harbor is at https://harbor.localhost:9443 ([ADR 0003](../../docs/adr/0003-harbor-in-cluster.md)). The user is `admin`, and the password is `tofu -chdir=deploy/tofu output -raw harbor_admin_password`.
+Harbor is at https://harbor.localhost:9443 ([ADR 0003](../../docs/adr/0003-harbor-in-cluster.md)). The user is `admin`, and the password is `Invoke-Tool tofu @('output', '-raw', 'harbor_admin_password') -WorkDir 'deploy/tofu'` (after `. deploy/k3d/common.ps1`).
 
 Grafana is at https://grafana.localhost:9443. The user is `admin`, and the password is in the secret `kps-grafana` in the `observability` namespace.
 

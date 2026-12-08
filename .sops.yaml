@@ -1,0 +1,4 @@
+# SOPS encrypts files in secrets/ with the age key in ~/.tracestock/age.key (ADR 0005).
+creation_rules:
+  - path_regex: ^secrets/.*\.enc\.yaml$
+    age: age1kjvd4yca8aaqyzym8r3y3vm8lk9zq927e0x7gplzhsy5ye9te3eqv86le8

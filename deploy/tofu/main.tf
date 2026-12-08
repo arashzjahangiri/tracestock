@@ -20,7 +20,7 @@ resource "helm_release" "argo_cd" {
   set_sensitive = [
     {
       name  = "configs.repositories.tracestock.sshPrivateKey"
-      value = file(pathexpand(var.repo_ssh_private_key_path))
+      value = local.secrets["argocd.repo_ssh_private_key"]
     }
   ]
 }

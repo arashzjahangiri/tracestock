@@ -386,7 +386,7 @@ There are three ways to run TraceStock locally. Each serves a different purpose,
 |---|---|---|
 | Aspire AppHost | `dotnet run --project src/AppHost` | The daily dev loop: .NET and Python services, Kafka, NATS, PostgreSQL, Qdrant and Ollama in one command, with the Aspire dashboard for traces, logs and metrics |
 | Docker Compose | `docker compose up` | A quick start for readers who do not use .NET |
-| k3d | `k3d cluster create --config deploy/k3d/cluster.yaml` | Testing Helm charts and Argo CD before deploying to k3s |
+| k3d | `pwsh deploy/k3d/up.ps1` | Testing Helm charts and Argo CD before deploying to k3s |
 
 ### Decision: k3d runs on Docker Desktop (Option 1)
 
@@ -483,7 +483,7 @@ The hard part was the name. `harbor.localhost:9443` must work from three places:
 
 ### Step 6: the CA survives a rebuild
 
-cert-manager used to make a new CA on every rebuild, which broke the trust on the laptop. The CA now lives in `~/.tracestock/ca`, outside the cluster and outside Git, and OpenTofu puts it into the cluster on every rebuild. Deleting the whole cluster and rebuilding it with `k3d cluster create` and `tofu apply` brings everything back in about 7 minutes, with the same CA.
+cert-manager used to make a new CA on every rebuild, which broke the trust on the laptop. The CA now lives encrypted in Git, in `secrets/platform.enc.yaml`, next to the Argo CD deploy key and the GitHub App key. OpenTofu decrypts them with one age key and puts them into the cluster on every rebuild. Every CLI runs in a toolbox image, so a new machine needs only Docker, PowerShell, git, the repo and the age key ([ADR 0005](docs/adr/0005-toolbox-and-sops.md)). `pwsh deploy/k3d/up.ps1 -Recreate` brings everything back in about 6 minutes, with the same CA.
 
 That rebuild is the strongest result of Phase 1 so far. Git holds the apps, OpenTofu holds the bootstrap and secrets, and `deploy/k3d/cluster.yaml` holds the cluster. Nothing lives only in the cluster.
 

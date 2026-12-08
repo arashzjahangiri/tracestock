@@ -64,6 +64,10 @@ options:
       - arg: --disable-network-policy
         nodeFilters:
           - server:*
+      # The toolbox container reaches the API through host.docker.internal:6550 (ADR 0005).
+      - arg: --tls-san=host.docker.internal
+        nodeFilters:
+          - server:*
   kubeconfig:
     updateDefaultKubeconfig: true
     switchCurrentContext: true

@@ -1,4 +1,14 @@
-# Platform secrets that cannot live in Git. They move to OpenBao + External Secrets later.
+# Secrets that must survive a new machine live encrypted in Git and are decrypted here with
+# the age key in ~/.tracestock/age.key (ADR 0005). Edit with: sops edit secrets/platform.enc.yaml
+data "sops_file" "platform" {
+  source_file = "${path.module}/../../secrets/platform.enc.yaml"
+}
+
+locals {
+  secrets = data.sops_file.platform.data
+}
+
+# Harbor secrets below are generated per cluster and kept in Tofu state; a new machine makes new ones.
 
 resource "kubernetes_namespace_v1" "harbor" {
   metadata {

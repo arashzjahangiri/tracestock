@@ -1,16 +1,16 @@
 # Shared helpers for up.ps1 and sync.ps1. Every helper throws on the first failure.
+# The host needs only Docker, PowerShell, git and ~/.tracestock/age.key; every other CLI
+# (k3d, tofu, kubectl, helm, sops, age) runs in the toolbox image (ADR 0005).
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 
-$env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
-
 $ClusterName = 'tracestock'
 $NetworkName = "k3d-$ClusterName"
-$RepoRoot = Resolve-Path "$PSScriptRoot/../.."
-
-# Docker Desktop ships a kubectl that works even where a winget-installed one is blocked.
-$DockerKubectl = 'C:\Program Files\Docker\Docker\resources\bin\kubectl.exe'
-$Kubectl = if (Test-Path $DockerKubectl) { $DockerKubectl } else { 'kubectl' }
+$RepoRoot = (Resolve-Path "$PSScriptRoot/../..").Path
+$TraceStockHome = Join-Path $HOME '.tracestock'
+$ToolboxDir = Join-Path $RepoRoot 'deploy/toolbox'
+# Kubeconfig for the toolbox: same cluster, reached through host.docker.internal.
+$ToolboxKubeconfig = '/root/.tracestock/kubeconfig'
 
 # Pull-through caches outside the cluster, so a recreate pulls images from local disk.
 $Caches = @(
@@ -34,6 +34,43 @@ function Write-Step([string]$Message) {
     Write-Host ("[{0:HH:mm:ss}] {1}" -f (Get-Date), $Message)
 }
 
+# The image tag is a hash of the Dockerfile, so a changed Dockerfile builds a new image once.
+function Get-ToolboxImage {
+    $hash = (Get-FileHash (Join-Path $ToolboxDir 'Dockerfile') -Algorithm SHA256).Hash.Substring(0, 12).ToLower()
+    $image = "tracestock-toolbox:$hash"
+    docker image inspect $image *> $null
+    if ($LASTEXITCODE -ne 0) {
+        Write-Step "Building toolbox image $image"
+        Invoke-Native docker @('build', '-q', '-t', $image, $ToolboxDir) | Out-Null
+    }
+    $image
+}
+$ToolboxImage = Get-ToolboxImage
+
+# Runs one CLI in the toolbox, with the repo at /work and ~/.tracestock at /root/.tracestock.
+# k3d gets the host kubeconfig (so host tools keep working); everything else uses the toolbox one.
+function Invoke-Tool {
+    param([Parameter(Mandatory)][string]$Tool, [string[]]$Arguments, [string]$WorkDir = '')
+    New-Item -ItemType Directory -Force $TraceStockHome, (Join-Path $HOME '.kube') | Out-Null
+    $run = @('run', '--rm', '-i',
+        '-v', "${RepoRoot}:/work", '-w', "/work/$WorkDir",
+        '-v', "${TraceStockHome}:/root/.tracestock",
+        '-v', "$(Join-Path $HOME '.kube'):/root/.kube",
+        '-v', '/var/run/docker.sock:/var/run/docker.sock',
+        '-v', 'tracestock-tofu-plugins:/root/.terraform.d/plugin-cache',
+        '-e', 'SOPS_AGE_KEY_FILE=/root/.tracestock/age.key')
+    if ($Tool -ne 'k3d') {
+        $run += @('-e', "KUBECONFIG=$ToolboxKubeconfig", '-e', "TF_VAR_kubeconfig_path=$ToolboxKubeconfig")
+    }
+    Invoke-Native docker ($run + @($ToolboxImage, $Tool) + $Arguments)
+}
+
+function Update-ToolboxKubeconfig {
+    $config = (Invoke-Tool k3d @('kubeconfig', 'get', $ClusterName)) -join "`n"
+    $config = $config.Replace('https://127.0.0.1:6550', 'https://host.docker.internal:6550')
+    [IO.File]::WriteAllText((Join-Path $TraceStockHome 'kubeconfig'), $config + "`n")
+}
+
 function Test-ContainerRunning([string]$Name) {
     $state = docker inspect -f '{{.State.Running}}' $Name 2>$null
     $LASTEXITCODE -eq 0 -and $state -eq 'true'
@@ -50,7 +87,7 @@ function New-MissingCaches {
     foreach ($cache in $Caches) {
         if (Test-ContainerExists "k3d-$($cache.Name)") { continue }
         Write-Step "Creating cache $($cache.Name) for $($cache.Url)"
-        Invoke-Native k3d @('registry', 'create', $cache.Name,
+        Invoke-Tool k3d @('registry', 'create', $cache.Name,
             '--port', "127.0.0.1:$($cache.Port)",
             '--proxy-remote-url', $cache.Url,
             '--volume', "tracestock-$($cache.Name):/var/lib/registry") | Out-Null
@@ -74,7 +111,7 @@ function Disable-AutoRestart {
 }
 
 function Wait-Nodes([int]$TimeoutSeconds = 90) {
-    Invoke-Native $Kubectl @('wait', '--for=condition=Ready', 'nodes', '--all',
+    Invoke-Tool kubectl @('wait', '--for=condition=Ready', 'nodes', '--all',
         "--timeout=$($TimeoutSeconds)s", '--request-timeout=10s') | Out-Null
 }
 
@@ -83,9 +120,11 @@ function Wait-Nodes([int]$TimeoutSeconds = 90) {
 function Wait-Apps {
     param([int]$TimeoutSeconds = 180, [Nullable[datetime]]$Since = $null)
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    $pending = @()
     do {
-        $json = & $Kubectl -n argocd get applications -o json --request-timeout=10s 2>$null
-        if ($LASTEXITCODE -eq 0) {
+        $json = $null
+        try { $json = Invoke-Tool kubectl @('-n', 'argocd', 'get', 'applications', '-o', 'json', '--request-timeout=10s') } catch { }
+        if ($json) {
             $apps = ($json | ConvertFrom-Json).items
             $failed = $apps | Where-Object { $_.status.operationState.phase -in 'Failed', 'Error' }
             if ($failed) {

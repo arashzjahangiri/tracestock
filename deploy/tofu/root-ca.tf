@@ -1,5 +1,5 @@
-# The local root CA lives outside the cluster, so it survives a cluster recreate and is trusted once.
-# cert-manager's `tracestock-ca` ClusterIssuer signs every ingress certificate with it.
+# The local root CA comes from secrets/platform.enc.yaml, so it survives a cluster recreate and a
+# new machine, and is trusted once. cert-manager's `tracestock-ca` ClusterIssuer signs with it.
 
 resource "kubernetes_namespace_v1" "cert_manager" {
   metadata {
@@ -16,8 +16,8 @@ resource "kubernetes_secret_v1" "root_ca" {
   type = "kubernetes.io/tls"
 
   data = {
-    "tls.crt" = file("${pathexpand(var.root_ca_dir)}/ca.crt")
-    "tls.key" = file("${pathexpand(var.root_ca_dir)}/ca.key")
-    "ca.crt"  = file("${pathexpand(var.root_ca_dir)}/ca.crt")
+    "tls.crt" = local.secrets["root_ca.crt"]
+    "tls.key" = local.secrets["root_ca.key"]
+    "ca.crt"  = local.secrets["root_ca.crt"]
   }
 }

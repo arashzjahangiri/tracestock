@@ -16,7 +16,7 @@ if ($head -ne $remote) {
 
 $since = (Get-Date).ToUniversalTime().AddSeconds(-1)
 Write-Step "Refreshing all apps for $($head.Substring(0, 7))"
-Invoke-Native $Kubectl @('-n', 'argocd', 'annotate', 'applications', '--all',
+Invoke-Tool kubectl @('-n', 'argocd', 'annotate', 'applications', '--all',
     'argocd.argoproj.io/refresh=normal', '--overwrite', '--request-timeout=10s') | Out-Null
 
 Wait-Apps -TimeoutSeconds $TimeoutSeconds -Since $since

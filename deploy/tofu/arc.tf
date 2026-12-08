@@ -1,5 +1,5 @@
 # GitHub App credentials for the ARC runner scale set (deploy/gitops/apps/arc-runners.yaml).
-# The private key stays outside the repo, like the root CA.
+# The private key comes from secrets/platform.enc.yaml.
 
 resource "kubernetes_namespace_v1" "arc_runners" {
   metadata {
@@ -16,6 +16,6 @@ resource "kubernetes_secret_v1" "arc_github_app" {
   data = {
     github_app_id              = var.arc_github_app_id
     github_app_installation_id = var.arc_github_app_installation_id
-    github_app_private_key     = file(pathexpand(var.arc_github_app_private_key_path))
+    github_app_private_key     = local.secrets["github_app.private_key"]
   }
 }
