@@ -1,0 +1,17 @@
+# Runner scale set for this repo. Workflows pick it with `runs-on: tracestock-k3d`
+# (the release name). Pods start per job and stop after it, from 0 up to 2 at a time.
+githubConfigUrl: https://github.com/arashzjahangiri/tracestock
+# Created by OpenTofu (deploy/tofu/arc.tf) from the GitHub App key.
+githubConfigSecret: arc-github-app
+
+minRunners: 0
+maxRunners: 2
+
+# Each runner pod gets its own Docker daemon, so workflows can `docker build` and push to Harbor.
+# Privileged; a move to rootless BuildKit is planned (ADR 0004).
+containerMode:
+  type: dind
+
+controllerServiceAccount:
+  namespace: arc-systems
+  name: arc-gha-rs-controller
