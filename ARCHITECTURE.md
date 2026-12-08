@@ -340,9 +340,9 @@ Code goes from a pull request to the cluster without any inbound port to the hom
 ```mermaid
 flowchart LR
     pr["Pull request"] --> hosted["GitHub-hosted runners<br/>build, lint, xUnit, pytest,<br/>Testcontainers, Trivy"]
-    pr --> arc["Self-hosted runner in k3s (ARC)<br/>eval suite, guardrail tests, GPU jobs"]
+    pr --> arc["Self-hosted runners in k3s (ARC)<br/>eval suite, guardrail tests, GPU jobs"]
     hosted & arc --> merge["Merge to main"]
-    merge --> img["Build images<br/>Syft SBOM, Cosign sign"]
+    merge --> img["Build images on ARC runners<br/>Syft SBOM, Cosign sign"]
     img --> harbor[("Harbor")]
     merge --> rel["Release workflow<br/>updates image tags in deploy/gitops"]
     rel --> argo["Argo CD<br/>app-of-apps"]
@@ -351,7 +351,9 @@ flowchart LR
     k3s --> smoke["k6 smoke test,<br/>shadow / canary for models"]
 ```
 
-OpenTofu installs only Argo CD. Argo CD then installs everything else from `deploy/gitops` with the app-of-apps pattern, the platform parts included, so Git is the single source of truth ([ADR 0002](docs/adr/0002-argo-cd-installs-the-platform.md)). The cluster layout below is _proposed_.
+Image builds run on the in-cluster ARC runners, because GitHub-hosted runners cannot reach Harbor on the laptop ([ADR 0004](docs/adr/0004-arc-runners-with-dind.md)). The runners register with GitHub as the App `tracestock-arc-arashzj`; they call out to GitHub, so no port is opened.
+
+OpenTofu installs only Argo CD and the secrets Argo CD cannot take from Git. Argo CD then installs everything else from `deploy/gitops` with the app-of-apps pattern, the platform parts included, so Git is the single source of truth ([ADR 0002](docs/adr/0002-argo-cd-installs-the-platform.md)). In the layout below, the parts marked _planned_ do not run yet.
 
 ```mermaid
 flowchart TB
@@ -359,13 +361,13 @@ flowchart TB
     subgraph cluster["k3s / k3d cluster"]
         argocd["argocd"]
         subgraph platform["Platform, synced by Argo CD"]
-            harborns["harbor"]
-            kcns["keycloak"]
-            bao["openbao + external-secrets"]
-            obs["observability<br/>Prometheus, Grafana, Tempo, Loki"]
-            mesh["linkerd, cert-manager, traefik"]
-            keda["keda"]
-            cnpg["cnpg-system"]
+            certm["cert-manager<br/>tracestock-ca issuer"]
+            obs["observability<br/>Prometheus, Grafana, Tempo, Loki,<br/>OTel Collector"]
+            harborns["harbor<br/>with Trivy"]
+            arcns["arc-systems, arc-runners<br/>CI runners tracestock-k3d"]
+            kcns["keycloak (planned)"]
+            bao["openbao + external-secrets (planned)"]
+            mesh["linkerd, keda, cnpg-system (planned)"]
         end
         subgraph apps["Apps, synced by Argo CD"]
             tsapp["tracestock<br/>APIs, agents, MCP, UI"]
@@ -388,11 +390,38 @@ There are three ways to run TraceStock locally. Each serves a different purpose,
 | Docker Compose | `docker compose up` | A quick start for readers who do not use .NET |
 | k3d | `pwsh deploy/k3d/up.ps1` | Testing Helm charts and Argo CD before deploying to k3s |
 
+### The k3d cluster
+
+A machine needs only **Docker, PowerShell 7 and git**. Every other CLI (k3d, OpenTofu, kubectl, Helm, sops, age) runs in the toolbox image `deploy/toolbox`, and the secrets come encrypted from `secrets/` ([ADR 0005](docs/adr/0005-toolbox-and-sops.md)). Setup for Windows 11 and Kubuntu 24.04 is in [docs/new-machine.md](docs/new-machine.md).
+
+| Action | Command | Typical time |
+|---|---|---|
+| Start, check or repair (after a reboot too) | `pwsh deploy/k3d/up.ps1` | 7 s if healthy, about 1 min after a Docker restart |
+| Rebuild from scratch | `pwsh deploy/k3d/up.ps1 -Recreate` | about 6 min with warm image caches |
+| Apply a pushed commit | `pwsh deploy/k3d/sync.ps1` | about 1 min |
+| Get logins | `pwsh deploy/k3d/credentials.ps1 [argocd\|grafana\|harbor]` | a few seconds |
+
+The cluster (`deploy/k3d/cluster.yaml`) has 1 server and 1 agent on k3s `v1.35.5-k3s1`, with Traefik as ingress. The API (`6550`), ingress (`9080`/`9443`) and local registry (`5000`) listen on `127.0.0.1` only, so nothing is reachable from the local network; Traefik uses the same ports inside the cluster, so `harbor.localhost:9443` works on the laptop, on the nodes and in pods ([ADR 0006](docs/adr/0006-loopback-ports-and-in-cluster-routing.md)). Four pull-through caches keep rebuilds fast, and Docker's auto-restart is off for the cluster so `up.ps1` can start the server first. Details: [deploy/k3d/README.md](deploy/k3d/README.md).
+
+### Access the platform UIs
+
+Each UI has the user `admin`. Passwords are generated per cluster and change on every `-Recreate`, so read them with the script instead of writing them down:
+
+```powershell
+pwsh deploy/k3d/credentials.ps1 argocd    # or grafana, harbor; no name prints all three
+```
+
+| UI | URL | Where the password comes from |
+|---|---|---|
+| Argo CD | http://argocd.localhost:9080 | Secret `argocd-initial-admin-secret` in namespace `argocd`, made by Argo CD at install |
+| Grafana | https://grafana.localhost:9443 | Secret `kps-grafana` in namespace `observability`, made by the Grafana chart |
+| Harbor | https://harbor.localhost:9443 | OpenTofu output `harbor_admin_password`, made by OpenTofu so Argo CD re-renders cannot change it |
+
+The script holds no secrets: it reads them from the local cluster and the local OpenTofu state, which never leave the machine. HTTPS without warnings and `docker push` need the one-time CA and hosts steps in [docs/new-machine.md](docs/new-machine.md).
+
 ### Decision: k3d runs on Docker Desktop (Option 1)
 
-Day to day, `pwsh deploy/k3d/up.ps1` starts, repairs or recreates the cluster, and `pwsh deploy/k3d/sync.ps1` applies a pushed commit and waits for it. Image pull-through caches keep rebuilds fast. See [deploy/k3d/README.md](deploy/k3d/README.md).
-
-Decided on 2026-12-07 in [ADR 0001](docs/adr/0001-k3d-on-docker-desktop.md). The cluster is defined in `deploy/k3d/cluster.yaml`: 1 server, 1 agent, k3s `v1.35.5-k3s1`, Traefik as ingress, and a local registry `registry.localhost:5000` until Harbor runs. Ingress is on host ports 9080/9443 because 8080 is often taken by other local containers. The API server is pinned to `127.0.0.1:6550`, because on Windows `host.docker.internal` can resolve to an address that does not answer. Option 2 stays below for reference; switching later only means running the same config inside WSL.
+Decided on 2026-12-07 in [ADR 0001](docs/adr/0001-k3d-on-docker-desktop.md). Ingress uses ports 9080/9443 because 8080 is often taken by other local containers. Option 2 stays below for reference; with the toolbox, the same scripts now also run on plain Linux.
 
 | | Option 1: Docker Desktop on Windows | Option 2: Docker Engine in WSL (Ubuntu 24.04) |
 |---|---|---|
@@ -420,13 +449,25 @@ The full stack needs about 10–15 GB of Docker disk, so keep at least 20 GB fre
 | Messaging | Kafka, NATS JetStream |
 | Identity | Keycloak |
 | Platform | k3d, k3s, Traefik, cert-manager, Linkerd, KEDA, OpenBao, External Secrets Operator |
+| Developer tooling | Toolbox image (k3d, OpenTofu, kubectl, Helm, sops, age), SOPS + age for secrets in Git |
 | CI/CD | GitHub Actions, ARC, Harbor, Trivy, Cosign, Syft, Helm, Argo CD, OpenTofu |
 | Observability | OpenTelemetry, Prometheus, Grafana, Tempo, Loki |
 | Testing | xUnit, Testcontainers, pytest, k6, JMeter |
 
 ## 14. Architecture decisions
 
-Each tool choice gets an ADR in `docs/adr/`. These decisions are open and need an ADR first:
+Each tool choice gets an ADR in `docs/adr/`. Accepted so far:
+
+| ADR | Decision |
+|---|---|
+| [0001](docs/adr/0001-k3d-on-docker-desktop.md) | Run the local k3d cluster on Docker Desktop |
+| [0002](docs/adr/0002-argo-cd-installs-the-platform.md) | OpenTofu installs only Argo CD; Argo CD installs the platform |
+| [0003](docs/adr/0003-harbor-in-cluster.md) | Run Harbor in the cluster (routing superseded by 0006) |
+| [0004](docs/adr/0004-arc-runners-with-dind.md) | In-cluster GitHub Actions runners with Docker-in-Docker |
+| [0005](docs/adr/0005-toolbox-and-sops.md) | Toolbox image for every CLI, and SOPS + age for secrets |
+| [0006](docs/adr/0006-loopback-ports-and-in-cluster-routing.md) | Loopback-only ports, with Traefik on 9080/9443 inside the cluster |
+
+These decisions are open and need an ADR first:
 
 - pgvector or Qdrant for vector search
 - Kafka for domain events and NATS for agent messaging: why both
@@ -487,10 +528,21 @@ cert-manager used to make a new CA on every rebuild, which broke the trust on th
 
 That rebuild is the strongest result of Phase 1 so far. Git holds the apps, OpenTofu holds the bootstrap and secrets, and `deploy/k3d/cluster.yaml` holds the cluster. Nothing lives only in the cluster.
 
+### Step 7: CI runners inside the cluster (ARC, wave 4)
+
+GitHub's own runners live in GitHub's cloud and cannot reach Harbor on the laptop. **Actions Runner Controller (ARC)** runs runners inside the cluster instead. A small listener pod asks GitHub "any jobs for `tracestock-k3d`?"; when one waits, ARC starts a runner pod with its own Docker daemon, the job runs, and the pod is deleted. The listener proves who it is with a **GitHub App** (`tracestock-arc-arashzj`): it may only see jobs and register runners on this one repo, and its tokens expire after an hour ([ADR 0004](docs/adr/0004-arc-runners-with-dind.md)). The laptop always calls GitHub; GitHub never calls the laptop.
+
+### Step 8: same tools and secrets on every machine
+
+Every CLI runs in one **toolbox** image with pinned, checksum-checked versions, so a new machine needs only Docker, PowerShell 7 and git. Secrets travel encrypted in Git with **SOPS + age**; the age key is committed too, so the repo must stay private ([ADR 0005](docs/adr/0005-toolbox-and-sops.md)). Two scripts do the daily work: `up.ps1` starts, repairs or rebuilds, and `sync.ps1` applies a push. Every step stops at the first error, and every wait has a time limit.
+
+### Step 9: nothing exposed to the network
+
+All ports listen on `127.0.0.1` only. Traefik uses the same ports inside the cluster, so one name works everywhere without exposing anything ([ADR 0006](docs/adr/0006-loopback-ports-and-in-cluster-routing.md)). The same setup fits a real server later, where only a reverse proxy faces the internet.
+
 ### What comes next
 
-1. **ARC:** a GitHub Actions runner inside the cluster, because GitHub's own runners cannot reach Harbor on the laptop.
-2. **A small `hello` service:** something simple to ship through the pipeline.
+1. **A small `hello` service:** something simple to ship through the pipeline.
 3. **Workflows:** on merge, build the image, create its SBOM (a list of everything inside), sign it, push it to Harbor and bump its version in Git; Argo CD deploys it.
 4. **Demo:** one commit becomes a running service, and its trace shows in Grafana.
 
@@ -504,7 +556,11 @@ Each self-hosted tool has an AWS service that does the same job. The difference 
 |---|---|---|---|
 | k3d / k3s | The Kubernetes cluster | Amazon EKS | AWS runs the control plane; nodes are EC2 |
 | Docker network, fixed subnet | Private network for the machines | VPC with subnets | You design IP ranges and routing |
-| `hostAliases`, hosts file | Turns `harbor.localhost` into an address | Route 53 private hosted zone | Real DNS names, no hosts-file hacks |
+| `hostAliases`, CoreDNS rewrite, hosts file | Turns `harbor.localhost` into an address | Route 53 private hosted zone | Real DNS names, no hosts-file hacks |
+| Loopback-only ports | Keeps the UIs off the network | Private subnets + security groups | Network rules instead of bind addresses |
+| ARC runners + GitHub App | CI jobs inside the cluster | CodeBuild-hosted GitHub Actions runners, or ARC on EKS | AWS runs the runner machines |
+| SOPS + age | Secrets encrypted in Git | AWS KMS (to encrypt) + Secrets Manager | Keys never leave AWS; access is by IAM role |
+| Toolbox image | Same CLIs on every machine | AWS CloudShell, or a CodeBuild image | Tools come preinstalled in the AWS console |
 | Traefik | Sends web traffic to the right service | ALB + AWS Load Balancer Controller | One load balancer per ingress group |
 | Argo CD | Copies Git into the cluster | EKS Capabilities: Argo CD, or Argo CD on EKS | Same GitOps idea; CodePipeline is the older non-GitOps path |
 | OpenTofu | Turns config files into real things | CloudFormation / AWS CDK | Terraform and OpenTofu are also common on AWS |
@@ -524,7 +580,6 @@ Each self-hosted tool has an AWS service that does the same job. The difference 
 
 | TraceStock tool | Its job | AWS equivalent |
 |---|---|---|
-| ARC runners | GitHub Actions runners in the cluster | CodeBuild-hosted GitHub Actions runners, or ARC on EKS |
 | Keycloak | Logins and users | Amazon Cognito |
 | Kafka | Event stream between services | Amazon MSK |
 | NATS JetStream | Fast messages between agents | SQS / SNS or EventBridge (no exact match) |
