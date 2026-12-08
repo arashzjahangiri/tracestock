@@ -13,5 +13,10 @@ jobs:
           echo "Runner: $RUNNER_NAME on $(hostname)"
           docker version --format 'Docker client {{.Client.Version}}, server {{.Server.Version}}'
       - name: Harbor is reachable
+        # curl maps every *.localhost name to 127.0.0.1 without asking DNS, so pass it the
+        # address that cluster DNS returns. Docker uses DNS and needs no such help. 401 = reachable.
         run: |
-          curl -sk -o /dev/null -w "Harbor /v2/: HTTP %{http_code}\n" https://harbor.localhost:9443/v2/
+          ip=$(getent hosts harbor.localhost | cut -d' ' -f1)
+          echo "harbor.localhost resolves to $ip"
+          curl -sk -o /dev/null -w "Harbor /v2/: HTTP %{http_code}\n" \
+            --resolve "harbor.localhost:9443:$ip" https://harbor.localhost:9443/v2/
