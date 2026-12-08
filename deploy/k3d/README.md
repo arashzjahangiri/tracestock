@@ -7,6 +7,7 @@ The local cluster `tracestock` (ADR 0001, ADR 0003). Two scripts cover every day
 | Any time, or after a reboot / Docker restart | `pwsh deploy/k3d/up.ps1` | 4 s if healthy, about 1 min after a Docker restart |
 | Start from scratch | `pwsh deploy/k3d/up.ps1 -Recreate` | 5–7 min with warm caches, about 9 min cold |
 | After `git push` | `pwsh deploy/k3d/sync.ps1` | under 1 min when nothing fails |
+| Log in to a UI | `pwsh deploy/k3d/credentials.ps1 argocd` (or `grafana`, `harbor`; no name = all) | a few seconds |
 
 ## Why the scripts exist
 
