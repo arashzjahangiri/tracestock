@@ -415,7 +415,7 @@ pwsh deploy/k3d/credentials.ps1 argocd    # or grafana, harbor; no name prints a
 | UI | URL | Where the password comes from |
 |---|---|---|
 | Argo CD | http://argocd.localhost:9080 | Secret `argocd-initial-admin-secret` in namespace `argocd`, made by Argo CD at install |
-| Grafana | https://grafana.localhost:9443 | Secret `kps-grafana` in namespace `observability`, made by the Grafana chart |
+| Grafana | https://grafana.localhost:9443 | Secret `grafana-admin` in namespace `observability`, made by OpenTofu so Argo CD re-renders cannot change it (a changing password used to replace the pod and log everyone out) |
 | Harbor | https://harbor.localhost:9443 | OpenTofu output `harbor_admin_password`, made by OpenTofu so Argo CD re-renders cannot change it |
 
 The script holds no secrets: it reads them from the local cluster and the local OpenTofu state, which never leave the machine. HTTPS without warnings and `docker push` need the one-time CA and hosts steps in [docs/new-machine.md](docs/new-machine.md).

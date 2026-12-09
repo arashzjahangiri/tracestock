@@ -24,7 +24,7 @@ helm template loki grafana-community/loki --version 21.6.6 -f deploy/gitops/plat
 
 Harbor is at https://harbor.localhost:9443 ([ADR 0003](../../docs/adr/0003-harbor-in-cluster.md)). The user is `admin`, and the password is `Invoke-Tool tofu @('output', '-raw', 'harbor_admin_password') -WorkDir 'deploy/tofu'` (after `. deploy/k3d/common.ps1`).
 
-Grafana is at https://grafana.localhost:9443. The user is `admin`, and the password is in the secret `kps-grafana` in the `observability` namespace.
+Grafana is at https://grafana.localhost:9443. The user is `admin`, and the password is in the secret `grafana-admin` in the `observability` namespace (made by OpenTofu, `deploy/tofu/grafana.tf`). Or run `pwsh deploy/k3d/credentials.ps1 grafana`.
 
 ## Trust the local root CA and reach Harbor from Windows
 

@@ -17,7 +17,7 @@ $sources = @{
     argocd  = @{ Url = 'http://argocd.localhost:9080'
                  Password = { Get-SecretValue 'argocd' 'argocd-initial-admin-secret' 'password' } }
     grafana = @{ Url = 'https://grafana.localhost:9443'
-                 Password = { Get-SecretValue 'observability' 'kps-grafana' 'admin-password' } }
+                 Password = { Get-SecretValue 'observability' 'grafana-admin' 'admin-password' } }
     harbor  = @{ Url = 'https://harbor.localhost:9443'
                  Password = { "$(Invoke-Tool tofu @('output', '-raw', 'harbor_admin_password') -WorkDir 'deploy/tofu')".Trim() } }
 }

@@ -25,6 +25,12 @@ prometheus:
     ruleSelectorNilUsesHelmValues: false
 
 grafana:
+  # Fixed login from OpenTofu (deploy/tofu/grafana.tf) and a disk for sessions and UI-made dashboards.
+  admin:
+    existingSecret: grafana-admin
+  persistence:
+    enabled: true
+    size: 1Gi
   ingress:
     enabled: true
     ingressClassName: traefik
