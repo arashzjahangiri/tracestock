@@ -9,7 +9,7 @@ The local cluster `tracestock` (ADR 0001, ADR 0003). The scripts below cover eve
 | After `git push` | `pwsh deploy/k3d/sync.ps1` | under 1 min when nothing fails |
 | Demo and end-to-end check: release → Harbor → Argo CD → trace | `pwsh deploy/k3d/demo.ps1` ([guide](../../docs/demos/p1-platform.md)) | about 2.5 min |
 | Log in to a UI | `pwsh deploy/k3d/credentials.ps1 argocd` (or `grafana`, `harbor`; no name = all) | a few seconds |
-| Once per Linux machine: trust the root CA in the browsers, the system and Docker | `pwsh deploy/k3d/trust.ps1` ([guide](../../docs/new-machine.md#3-one-time-steps-for-https-and-docker-push)) | under 1 min |
+| Trust the root CA in the browsers, the system and Docker (Linux; `up.ps1` already runs it) | `pwsh deploy/k3d/trust.ps1` ([guide](../../docs/new-machine.md#3-one-time-steps-for-https-and-docker-push)) | instant when done; under 1 min on a new machine |
 
 ## Why the scripts exist
 

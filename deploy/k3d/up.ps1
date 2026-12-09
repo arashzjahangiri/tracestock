@@ -86,4 +86,9 @@ if ($configureHarbor) {
 else {
     Wait-Apps -TimeoutSeconds $appTimeout
 }
+
+# Trust the root CA on this machine (Linux). Silent and container-free when already done; asks
+# for sudo once on a new machine. A failure here never fails the cluster start.
+try { & "$PSScriptRoot/trust.ps1" -Auto }
+catch { Write-Step "Could not trust the root CA ($($_.Exception.Message)); run pwsh deploy/k3d/trust.ps1" }
 Write-Step ("Done in {0:mm\:ss}" -f ((Get-Date) - $started))

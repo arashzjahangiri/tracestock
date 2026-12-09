@@ -400,7 +400,7 @@ A machine needs only **Docker, PowerShell 7 and git**. Every other CLI (k3d, Ope
 | Rebuild from scratch | `pwsh deploy/k3d/up.ps1 -Recreate` | about 6 min with warm image caches |
 | Apply a pushed commit | `pwsh deploy/k3d/sync.ps1` | about 1 min |
 | Get logins | `pwsh deploy/k3d/credentials.ps1 [argocd\|grafana\|harbor]` | a few seconds |
-| Trust the root CA, once per Linux machine | `pwsh deploy/k3d/trust.ps1` | under 1 min |
+| Trust the root CA (Linux; `up.ps1` runs it, sudo once per machine) | `pwsh deploy/k3d/trust.ps1` | instant when done |
 | Demo and end-to-end check | `pwsh deploy/k3d/demo.ps1` ([guide](docs/demos/p1-platform.md)) | about 2.5 min |
 
 The cluster (`deploy/k3d/cluster.yaml`) has 1 server and 1 agent on k3s `v1.35.5-k3s1`, with Traefik as ingress. The API (`6550`), ingress (`9080`/`9443`) and local registry (`5000`) listen on `127.0.0.1` only, so nothing is reachable from the local network; Traefik uses the same ports inside the cluster, so `harbor.localhost:9443` works on the laptop, on the nodes and in pods ([ADR 0006](docs/adr/0006-loopback-ports-and-in-cluster-routing.md)). Four pull-through caches keep rebuilds fast, and Docker's auto-restart is off for the cluster so `up.ps1` can start the server first. Details: [deploy/k3d/README.md](deploy/k3d/README.md).
@@ -419,7 +419,7 @@ pwsh deploy/k3d/credentials.ps1 argocd    # or grafana, harbor; no name prints a
 | Grafana | https://grafana.localhost:9443 | Secret `grafana-admin` in namespace `observability`, made by OpenTofu so Argo CD re-renders cannot change it (a changing password used to replace the pod and log everyone out) |
 | Harbor | https://harbor.localhost:9443 | OpenTofu output `harbor_admin_password`, made by OpenTofu so Argo CD re-renders cannot change it |
 
-The script holds no secrets: it reads them from the local cluster and the local OpenTofu state, which never leave the machine. HTTPS without warnings and `docker push` need the one-time CA step: `pwsh deploy/k3d/trust.ps1` on Linux, or the Windows steps in [docs/new-machine.md](docs/new-machine.md).
+The script holds no secrets: it reads them from the local cluster and the local OpenTofu state, which never leave the machine. HTTPS without warnings and `docker push` need the root CA trusted on the machine: on Linux `up.ps1` does it (asking for sudo once), on Windows follow [docs/new-machine.md](docs/new-machine.md).
 
 ### Decision: k3d runs on Docker Desktop (Option 1)
 

@@ -31,13 +31,16 @@ The first run builds the toolbox image (about 1 minute), copies `secrets/age.key
 
 The UIs use certificates from the TraceStock root CA, so each machine must trust that CA once. The CA stays the same across cluster rebuilds ([ADR 0005](adr/0005-toolbox-and-sops.md)), so a rebuild needs nothing new. Argo CD uses plain HTTP on 9080, so it never shows a certificate warning.
 
-**Linux** (Ubuntu, Kubuntu):
+**Linux** (Ubuntu, Kubuntu): nothing to do. At the end of every run, `up.ps1` calls `deploy/k3d/trust.ps1`, which adds the CA where it is missing:
 
-```sh
-pwsh deploy/k3d/trust.ps1
-```
+| Store | Used by | Needs sudo |
+|---|---|---|
+| `~/.pki/nssdb` and every Firefox profile (deb, snap, flatpak) | Chrome, Firefox | no |
+| `/usr/local/share/ca-certificates` | curl, git, .NET, Python | yes |
+| `/etc/docker/certs.d/harbor.localhost:9443` | `docker push` (no restart needed) | yes |
+| `127.0.0.1 harbor.localhost` in `/etc/hosts` | the Docker daemon | yes |
 
-Linux has no single trust store, so the script adds the CA to each one: Chrome, every Firefox profile (deb, snap or flatpak), the system store (curl, git, .NET, Python) and Docker (`/etc/docker/certs.d`, no restart needed), plus the `harbor.localhost` hosts line for `docker push`. It asks for your sudo password once, skips what is already done, and runs `certutil` in the toolbox, so nothing needs to be installed. Then quit Chrome and Firefox completely and start them again. Run it again after you create a new Firefox profile.
+On a new machine `up.ps1` asks for your sudo password once; after that it checks in milliseconds and starts no container, because `~/.tracestock/trusted` remembers the browser stores already done. A new Firefox profile is picked up on the next `up.ps1`. Quit Chrome and Firefox completely and start them again after the first run. Without a terminal (or if you cancel the password prompt) `up.ps1` still finishes and prints a hint; run `pwsh deploy/k3d/trust.ps1` yourself then.
 
 **Windows**: export the CA, then run two commands in an admin Command Prompt and restart Docker Desktop (`docker desktop restart`):
 
