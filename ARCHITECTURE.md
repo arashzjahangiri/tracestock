@@ -545,9 +545,7 @@ All ports listen on `127.0.0.1` only. Traefik uses the same ports inside the clu
 
 ### What comes next
 
-1. **A small `hello` service:** something simple to ship through the pipeline.
-3. **Workflows:** on merge, build the image, create its SBOM (a list of everything inside), sign it, push it to Harbor and bump its version in Git; Argo CD deploys it.
-4. **Demo:** one commit becomes a running service, and its trace shows in Grafana.
+Phase 1 is complete: a push becomes a signed, scanned, traced service in about 2.5 minutes (`pwsh deploy/k3d/demo.ps1`). Phases, features and their status are tracked in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## 16. AWS equivalents
 
