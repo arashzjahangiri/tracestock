@@ -1,7 +1,7 @@
 image:
   repository: harbor.localhost:9443/tracestock/ingestion-api
   # The CI release workflow updates this tag (task 9).
-  tag: sha-fe938e6-r5
+  tag: sha-75ba3be-r8
 
 replicas: 1
 
