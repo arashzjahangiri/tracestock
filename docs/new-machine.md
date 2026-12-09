@@ -51,9 +51,13 @@ ca=/tmp/tracestock-root-ca.crt
 echo "127.0.0.1 harbor.localhost" | sudo tee -a /etc/hosts
 sudo mkdir -p /etc/docker/certs.d/harbor.localhost:9443 && sudo cp $ca /etc/docker/certs.d/harbor.localhost:9443/ca.crt
 sudo cp $ca /usr/local/share/ca-certificates/tracestock-root-ca.crt && sudo update-ca-certificates
-# Chrome/Chromium use their own store:
-sudo apt install libnss3-tools && certutil -d sql:$HOME/.pki/nssdb -A -t "C,," -n tracestock -i $ca
+# Chrome/Chromium use their own store in ~/.pki/nssdb, which may not exist yet:
+sudo apt install libnss3-tools
+mkdir -p ~/.pki/nssdb && [ -f ~/.pki/nssdb/cert9.db ] || certutil -d sql:$HOME/.pki/nssdb -N --empty-password
+certutil -d sql:$HOME/.pki/nssdb -A -t "C,," -n tracestock -i $ca
 ```
+
+Then quit Chrome completely (every window) and start it again; until then it shows "Your connection is not private". Argo CD uses plain HTTP on 9080, so it never shows the warning.
 
 Firefox has its own store too: Settings → Privacy & Security → Certificates → View Certificates → Authorities → Import.
 
@@ -73,4 +77,4 @@ Every port listens on `127.0.0.1` only ([ADR 0006](adr/0006-loopback-ports-and-i
 
 ## Status
 
-Windows 11 + Docker Desktop is tested end to end. Kubuntu 24.04 is not tested yet; report what breaks.
+Windows 11 + Docker Desktop is tested end to end. Ubuntu 24.04 with Docker Engine runs the cluster and the release pipeline (tested 2026-12-09). On a slow disk (a laptop HDD) the first `up.ps1` takes over 20 minutes, and a fresh cluster needs one Release run before `ingestion-api` is healthy: `gh workflow run release.yml`, then `pwsh deploy/k3d/sync.ps1`.
