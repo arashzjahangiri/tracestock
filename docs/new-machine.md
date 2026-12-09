@@ -27,9 +27,19 @@ pwsh deploy/k3d/up.ps1
 
 The first run builds the toolbox image (about 1 minute), copies `secrets/age.key` to `~/.tracestock/age.key`, creates the cluster and bootstraps it (about 9 minutes while the image caches fill; about 6 minutes after that).
 
-## 3. One-time admin steps for HTTPS and `docker push`
+## 3. One-time steps for HTTPS and `docker push`
 
-Export the root CA from the encrypted secrets (no cluster needed):
+The UIs use certificates from the TraceStock root CA, so each machine must trust that CA once. The CA stays the same across cluster rebuilds ([ADR 0005](adr/0005-toolbox-and-sops.md)), so a rebuild needs nothing new. Argo CD uses plain HTTP on 9080, so it never shows a certificate warning.
+
+**Linux** (Ubuntu, Kubuntu):
+
+```sh
+pwsh deploy/k3d/trust.ps1
+```
+
+Linux has no single trust store, so the script adds the CA to each one: Chrome, every Firefox profile (deb, snap or flatpak), the system store (curl, git, .NET, Python) and Docker (`/etc/docker/certs.d`, no restart needed), plus the `harbor.localhost` hosts line for `docker push`. It asks for your sudo password once, skips what is already done, and runs `certutil` in the toolbox, so nothing needs to be installed. Then quit Chrome and Firefox completely and start them again. Run it again after you create a new Firefox profile.
+
+**Windows**: export the CA, then run two commands in an admin Command Prompt and restart Docker Desktop (`docker desktop restart`):
 
 ```powershell
 . deploy/k3d/common.ps1
@@ -37,29 +47,12 @@ Invoke-Tool sops @('decrypt', '--extract', '["root_ca"]["crt"]', '/work/secrets/
   Set-Content -NoNewline (Join-Path ([IO.Path]::GetTempPath()) 'tracestock-root-ca.crt')
 ```
 
-**Windows**, in an admin Command Prompt, then restart Docker Desktop (`docker desktop restart`):
-
 ```cmd
 certutil -addstore -f Root %TEMP%\tracestock-root-ca.crt
 (echo.& echo 127.0.0.1 harbor.localhost)>> C:\Windows\System32\drivers\etc\hosts
 ```
 
-**Kubuntu** (Docker picks up `certs.d` without a restart):
-
-```sh
-ca=/tmp/tracestock-root-ca.crt
-echo "127.0.0.1 harbor.localhost" | sudo tee -a /etc/hosts
-sudo mkdir -p /etc/docker/certs.d/harbor.localhost:9443 && sudo cp $ca /etc/docker/certs.d/harbor.localhost:9443/ca.crt
-sudo cp $ca /usr/local/share/ca-certificates/tracestock-root-ca.crt && sudo update-ca-certificates
-# Chrome/Chromium use their own store in ~/.pki/nssdb, which may not exist yet:
-sudo apt install libnss3-tools
-mkdir -p ~/.pki/nssdb && [ -f ~/.pki/nssdb/cert9.db ] || certutil -d sql:$HOME/.pki/nssdb -N --empty-password
-certutil -d sql:$HOME/.pki/nssdb -A -t "C,," -n tracestock -i $ca
-```
-
-Then quit Chrome completely (every window) and start it again; until then it shows "Your connection is not private". Argo CD uses plain HTTP on 9080, so it never shows the warning.
-
-Firefox has its own store too: Settings → Privacy & Security → Certificates → View Certificates → Authorities → Import.
+Chrome and Edge use the Windows store. Firefox has its own: Settings → Privacy & Security → Certificates → View Certificates → Authorities → Import.
 
 ## 4. Log in
 

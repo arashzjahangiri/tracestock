@@ -51,8 +51,9 @@ $ToolboxImage = Get-ToolboxImage
 
 # Runs one CLI in the toolbox, with the repo at /work and ~/.tracestock at /tb/.tracestock.
 # k3d gets the host kubeconfig (so host tools keep working); everything else uses the toolbox one.
+# -Volumes adds mounts, each as "<host path>:<container path>".
 function Invoke-Tool {
-    param([Parameter(Mandatory)][string]$Tool, [string[]]$Arguments, [string]$WorkDir = '')
+    param([Parameter(Mandatory)][string]$Tool, [string[]]$Arguments, [string]$WorkDir = '', [string[]]$Volumes = @())
     New-Item -ItemType Directory -Force $TraceStockHome, (Join-Path $HOME '.kube') | Out-Null
     $run = @('run', '--rm', '-i',
         '-v', "${RepoRoot}:/work", '-w', "/work/$WorkDir",
@@ -61,6 +62,7 @@ function Invoke-Tool {
         '-v', '/var/run/docker.sock:/var/run/docker.sock',
         '-v', 'tracestock-tofu-plugins:/tb/.terraform.d/plugin-cache',
         '-e', 'SOPS_AGE_KEY_FILE=/tb/.tracestock/age.key')
+    foreach ($volume in $Volumes) { $run += @('-v', $volume) }
     if ($IsLinux) {
         # Own user, so written files stay yours; the socket's group, so Docker still works.
         $run += @('--network', 'host', '-u', "$(id -u):$(id -g)", '--group-add', "$(stat -c %g /var/run/docker.sock)")

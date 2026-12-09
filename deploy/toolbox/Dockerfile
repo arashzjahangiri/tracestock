@@ -10,7 +10,8 @@ ARG K3D_VERSION=5.9.0
 ARG SOPS_VERSION=3.13.3
 ARG COSIGN_VERSION=3.1.6
 
-RUN apk add --no-cache age bash ca-certificates curl git openssh-client unzip
+# nss-tools: certutil, for the browser trust stores (deploy/k3d/trust.ps1)
+RUN apk add --no-cache age bash ca-certificates curl git nss-tools openssh-client unzip
 
 WORKDIR /tmp/dl
 SHELL ["/bin/sh", "-eu", "-c"]
