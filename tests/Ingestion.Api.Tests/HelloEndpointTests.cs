@@ -9,16 +9,30 @@ namespace TraceStock.Ingestion.Api.Tests;
 public sealed class HelloEndpointTests(WebApplicationFactory<Program> factory)
     : IClassFixture<WebApplicationFactory<Program>>
 {
+    private readonly WebApplicationFactory<Program> _factory = factory;
     private readonly HttpClient _client = factory.CreateClient();
 
     [Fact]
-    public async Task Hello_ReturnsMessageAndTraceId()
+    public async Task Hello_ReturnsMessageVersionAndTraceId()
     {
         var response = await _client.GetFromJsonAsync<HelloResponse>("/hello", TestContext.Current.CancellationToken);
 
         Assert.NotNull(response);
         Assert.Equal("Hello from TraceStock ingestion", response.Message);
+        Assert.Equal("local", response.Version);
         Assert.Matches("^[0-9a-f]{32}$", response.TraceId);
+    }
+
+    [Fact]
+    public async Task Hello_ReturnsVersionFromConfiguration()
+    {
+        using var client = _factory
+            .WithWebHostBuilder(host => host.UseSetting("Build:Version", "sha-1234567-r9"))
+            .CreateClient();
+
+        var response = await client.GetFromJsonAsync<HelloResponse>("/hello", TestContext.Current.CancellationToken);
+
+        Assert.Equal("sha-1234567-r9", response?.Version);
     }
 
     [Theory]

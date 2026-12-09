@@ -400,6 +400,7 @@ A machine needs only **Docker, PowerShell 7 and git**. Every other CLI (k3d, Ope
 | Rebuild from scratch | `pwsh deploy/k3d/up.ps1 -Recreate` | about 6 min with warm image caches |
 | Apply a pushed commit | `pwsh deploy/k3d/sync.ps1` | about 1 min |
 | Get logins | `pwsh deploy/k3d/credentials.ps1 [argocd\|grafana\|harbor]` | a few seconds |
+| Demo and end-to-end check | `pwsh deploy/k3d/demo.ps1` ([guide](docs/demos/p1-platform.md)) | about 3–4 min |
 
 The cluster (`deploy/k3d/cluster.yaml`) has 1 server and 1 agent on k3s `v1.35.5-k3s1`, with Traefik as ingress. The API (`6550`), ingress (`9080`/`9443`) and local registry (`5000`) listen on `127.0.0.1` only, so nothing is reachable from the local network; Traefik uses the same ports inside the cluster, so `harbor.localhost:9443` works on the laptop, on the nodes and in pods ([ADR 0006](docs/adr/0006-loopback-ports-and-in-cluster-routing.md)). Four pull-through caches keep rebuilds fast, and Docker's auto-restart is off for the cluster so `up.ps1` can start the server first. Details: [deploy/k3d/README.md](deploy/k3d/README.md).
 

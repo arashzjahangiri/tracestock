@@ -32,6 +32,8 @@ spec:
               value: http/protobuf
             - name: OTEL_SERVICE_NAME
               value: {{ .Values.otel.serviceName | quote }}
+            - name: Build__Version
+              value: {{ .Values.image.tag | quote }}
           readinessProbe:
             httpGet:
               path: /health
