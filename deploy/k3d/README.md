@@ -1,13 +1,13 @@
 # k3d
 
-The local cluster `tracestock` (ADR 0001, ADR 0003). Two scripts cover every day-to-day action, and both stop at the first error. They run every CLI in the toolbox image, so the host needs only Docker, PowerShell 7, git and `~/.tracestock/age.key` ([deploy/toolbox](../toolbox/README.md)).
+The local cluster `tracestock` (ADR 0001, ADR 0003). The scripts below cover every day-to-day action, and each stops at the first error. They run every CLI in the toolbox image, so the host needs only Docker, PowerShell 7, git and `~/.tracestock/age.key` ([deploy/toolbox](../toolbox/README.md)).
 
 | When | Run | Typical time |
 |---|---|---|
-| Any time, or after a reboot / Docker restart | `pwsh deploy/k3d/up.ps1` | 4 s if healthy, about 1 min after a Docker restart |
+| Any time, or after a reboot / Docker restart | `pwsh deploy/k3d/up.ps1` | about 8 s if healthy, about 1 min after a Docker restart |
 | Start from scratch | `pwsh deploy/k3d/up.ps1 -Recreate` | 5–7 min with warm caches, about 9 min cold |
 | After `git push` | `pwsh deploy/k3d/sync.ps1` | under 1 min when nothing fails |
-| Demo and end-to-end check: release → Harbor → Argo CD → trace | `pwsh deploy/k3d/demo.ps1` ([guide](../../docs/demos/p1-platform.md)) | about 3–4 min |
+| Demo and end-to-end check: release → Harbor → Argo CD → trace | `pwsh deploy/k3d/demo.ps1` ([guide](../../docs/demos/p1-platform.md)) | about 2.5 min |
 | Log in to a UI | `pwsh deploy/k3d/credentials.ps1 argocd` (or `grafana`, `harbor`; no name = all) | a few seconds |
 
 ## Why the scripts exist

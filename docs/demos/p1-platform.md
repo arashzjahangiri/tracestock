@@ -1,6 +1,6 @@
 # P1 demo: from a push to a traced, signed service
 
-About 5 minutes. One command runs the whole loop and checks every stage; you show each stage in the browser while it runs. The same command is the end-to-end test of the platform.
+About 5 minutes with talking; the script itself takes about 2.5 minutes. One command runs the whole loop and checks every stage; you show each stage in the browser while it runs. The same command is the end-to-end test of the platform.
 
 ```mermaid
 flowchart LR

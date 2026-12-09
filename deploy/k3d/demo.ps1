@@ -76,8 +76,11 @@ Wait-Until -TimeoutSeconds 180 -What "the Deployment to use $tag" {
         '-o', 'jsonpath={.spec.template.spec.containers[0].image}')) -like "*:$tag"
 } | Out-Null
 Invoke-Tool kubectl @('-n', 'tracestock', 'rollout', 'status', "deploy/$service", '--timeout=120s') | Out-Null
-$hello = Get-Hello
-if ($hello.version -ne $tag) { throw "/hello serves $($hello.version), expected $tag" }
+# Traefik can still route to the old pod for a moment after the rollout, so retry until the new build answers.
+$hello = Wait-Until -TimeoutSeconds 30 -What "/hello to serve $tag" {
+    $response = Get-Hello
+    if ($response.version -eq $tag) { $response }
+}
 Write-Step "      /hello serves build $($hello.version), trace $($hello.traceId)"
 
 Write-Step '7/7 The request trace in Tempo (through Grafana)'
