@@ -72,6 +72,23 @@ jobs:
             | sed "s| cosign-linux-amd64| $RUNNER_TEMP/cosign|" | sha256sum -c -
           chmod +x "$RUNNER_TEMP/cosign"
 
+      - name: Wait for the Harbor scan
+        # Harbor refuses to serve an image while its scan runs, and cosign must read the manifest.
+        # The first scan on a fresh cluster also downloads the Trivy database, which takes minutes.
+        run: |
+          ref="${{ steps.image.outputs.ref }}"
+          url="https://$HARBOR_REGISTRY/api/v2.0/projects/tracestock/repositories/$SERVICE/artifacts/${ref#*@}?with_scan_overview=true"
+          for i in $(seq 1 90); do
+            status=$(curl -fsS --cacert "$SSL_CERT_FILE" "$url" | jq -r '[.scan_overview[]?.scan_status][0] // "Pending"') || status=Unreachable
+            echo "Scan: $status"
+            case "$status" in
+              Success) exit 0 ;;
+              Error|Stopped) echo "Harbor scan ended with $status"; exit 1 ;;
+            esac
+            sleep 10
+          done
+          echo "Scan not done after 15 minutes"; exit 1
+
       - name: Sign the image
         # Key-based, no public transparency log: the empty signing config lists no log servers.
         run: |
