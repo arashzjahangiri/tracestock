@@ -51,6 +51,17 @@ resource "helm_release" "root_app" {
             prune    = true
             selfHeal = true
           }
+          # A cold first start can keep a wave unhealthy for minutes (Prometheus took over 20 on a
+          # 4-CPU machine). Argo CD never retries a failed auto-sync of the same commit, so a short
+          # retry budget left root stuck; this one lasts about 30 minutes.
+          retry = {
+            limit = 12
+            backoff = {
+              duration    = "15s"
+              factor      = 2
+              maxDuration = "3m"
+            }
+          }
         }
       }
     }

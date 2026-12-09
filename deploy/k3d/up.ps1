@@ -68,14 +68,22 @@ else {
 }
 
 Start-Caches
-Wait-Apps -TimeoutSeconds $appTimeout
 
-# Harbor exists only now, so its project and CI robot come from a second OpenTofu stage.
-# Skipped when its output already exists, to keep the healthy path fast.
+# Harbor exists only after the platform syncs, so its project and CI robot come from a second
+# OpenTofu stage. Skipped when its output already exists, to keep the healthy path fast.
 $robotSecret = try { Invoke-Tool kubectl @('-n', 'arc-runners', 'get', 'secret', 'harbor-robot-ci', '-o', 'name') } catch { $null }
-if (-not $exists -or -not $robotSecret) {
+$configureHarbor = -not $exists -or -not $robotSecret
+if ($configureHarbor) {
+    # The TraceStock services cannot be healthy yet: their images are not in this Harbor.
+    Wait-Apps -TimeoutSeconds $appTimeout -PlatformOnly
     Write-Step 'Configuring Harbor project and CI robot'
     Invoke-Tool tofu @('init', '-input=false', '-no-color') -WorkDir 'deploy/tofu/harbor' | Out-Null
     Invoke-Tool tofu @('apply', '-auto-approve', '-input=false', '-no-color') -WorkDir 'deploy/tofu/harbor' | Out-Null
+    if (-not $exists) {
+        Write-Step 'Harbor is empty: run the Release workflow (gh workflow run release.yml), then pwsh deploy/k3d/sync.ps1'
+    }
+}
+else {
+    Wait-Apps -TimeoutSeconds $appTimeout
 }
 Write-Step ("Done in {0:mm\:ss}" -f ((Get-Date) - $started))
