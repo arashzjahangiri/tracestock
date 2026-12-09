@@ -78,8 +78,17 @@ jobs:
         run: |
           ref="${{ steps.image.outputs.ref }}"
           url="https://$HARBOR_REGISTRY/api/v2.0/projects/tracestock/repositories/$SERVICE/artifacts/${ref#*@}?with_scan_overview=true"
+          # curl maps every *.localhost name to 127.0.0.1 itself; in a pod that is the pod, so pin
+          # the address the cluster DNS gives (the rewrite to Traefik, ADR 0006).
+          host="${HARBOR_REGISTRY%%:*}"; port="${HARBOR_REGISTRY##*:}"
+          ip=$(getent hosts "$host" | awk '{print $1; exit}')
+          [[ -n "$ip" ]] || { echo "Cannot resolve $host"; exit 1; }
           for i in $(seq 1 90); do
-            status=$(curl -fsS --cacert "$SSL_CERT_FILE" "$url" | jq -r '[.scan_overview[]?.scan_status][0] // "Pending"') || status=Unreachable
+            if json=$(curl -fsS --cacert "$SSL_CERT_FILE" --resolve "$host:$port:$ip" "$url"); then
+              status=$(jq -r '[.scan_overview[]?.scan_status][0] // "Pending"' <<< "$json")
+            else
+              status=Unreachable
+            fi
             echo "Scan: $status"
             case "$status" in
               Success) exit 0 ;;
