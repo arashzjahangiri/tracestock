@@ -33,6 +33,16 @@ registry:
   credentials:
     existingSecret: harbor-secrets
 
+# The chart's 1 s probe timeout killed the database on a laptop HDD when a CI build loaded the
+# disk; crash recovery then took ~100 s of fsync, so pushes failed with HTTP 500. Allow slow disks.
+database:
+  internal:
+    livenessProbe:
+      timeoutSeconds: 10
+      failureThreshold: 6
+    readinessProbe:
+      timeoutSeconds: 10
+
 persistence:
   persistentVolumeClaim:
     registry:
