@@ -73,4 +73,4 @@ Every port listens on `127.0.0.1` only ([ADR 0006](adr/0006-loopback-ports-and-i
 
 ## Status
 
-Windows 11 + Docker Desktop is tested end to end. Ubuntu 24.04 with Docker Engine runs the cluster and the release pipeline (tested 2026-12-09). On a slow disk (a laptop HDD) the first `up.ps1` takes over 20 minutes, and a fresh cluster needs one Release run before `ingestion-api` is healthy: `gh workflow run release.yml`, then `pwsh deploy/k3d/sync.ps1`.
+Windows 11 + Docker Desktop is tested end to end. Ubuntu 24.04 with Docker Engine runs the cluster and the release pipeline (tested 2026-12-09). On a slow disk (a laptop HDD) the first `up.ps1` takes over 20 minutes,. A fresh cluster, or a release made on another machine, needs no extra step: `up.ps1` builds any deployed image that this Harbor lacks ([ADR 0010](adr/0010-rebuild-missing-images-per-machine.md)).

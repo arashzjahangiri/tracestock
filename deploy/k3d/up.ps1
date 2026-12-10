@@ -73,19 +73,19 @@ Start-Caches
 # OpenTofu stage. Skipped when its output already exists, to keep the healthy path fast.
 $robotSecret = try { Invoke-Tool kubectl @('-n', 'arc-runners', 'get', 'secret', 'harbor-robot-ci', '-o', 'name') } catch { $null }
 $configureHarbor = -not $exists -or -not $robotSecret
+# The TraceStock services wait for their images, which come from Harbor: the platform comes first.
+Wait-Apps -TimeoutSeconds $appTimeout -PlatformOnly
 if ($configureHarbor) {
-    # The TraceStock services cannot be healthy yet: their images are not in this Harbor.
-    Wait-Apps -TimeoutSeconds $appTimeout -PlatformOnly
     Write-Step 'Configuring Harbor project and CI robot'
     Invoke-Tool tofu @('init', '-input=false', '-no-color') -WorkDir 'deploy/tofu/harbor' | Out-Null
     Invoke-Tool tofu @('apply', '-auto-approve', '-input=false', '-no-color') -WorkDir 'deploy/tofu/harbor' | Out-Null
-    if (-not $exists) {
-        Write-Step 'Harbor is empty: run the Release workflow (gh workflow run release.yml), then pwsh deploy/k3d/sync.ps1'
-    }
 }
-else {
-    Wait-Apps -TimeoutSeconds $appTimeout
-}
+
+# Each machine has its own Harbor, and a release pushes only to one of them: build any deployed
+# tag this Harbor lacks (ADR 0010). On a fresh cluster this fills the empty Harbor.
+& "$PSScriptRoot/images.ps1"
+
+Wait-Apps -TimeoutSeconds $appTimeout
 
 # Trust the root CA on this machine (Linux). Silent and container-free when already done; asks
 # for sudo once on a new machine. A failure here never fails the cluster start.
