@@ -9,7 +9,7 @@ Status: ✅ done · 🟡 in progress · ⬜ not started
 | Phase | Weeks | Theme | Scope | Features | Status |
 |---|---|---|---|---|---|
 | P1 | 1–3 | Platform | k3d, Argo CD, Harbor, GitHub Actions + ARC, observability stack | base for C8 | ✅ 2026-12-09 |
-| P2 | 4–6 | Data and backtest | Customer A import, connectors, data-quality report, forecast, backtest | C7 S6 F1 F2 F4 | ⬜ next |
+| P2 | 4–6 | Data and backtest | Customer A import, connectors, data-quality report, forecast, backtest | C7 S6 F1 F2 F4 | ⬜ next ([plan](plans/phase-2.md)) |
 | P3 | 7–9 | Agents | Four agents, MCP tools, event store, evidence bundle, end-to-end trace | C1 C2 C3 C8 | ⬜ |
 | P4 | 10–11 | RAG and UI | RAG over contracts, planner UI with approval, Keycloak tenancy | C4 C5 F5 | ⬜ |
 | P5 | 12–13 | Evals and safety | Eval suite as CI gate, LLM-as-judge, guardrails | C6 S2 S3 S4 | ⬜ |
@@ -67,4 +67,17 @@ Added along the way, beyond the plan: the toolbox image and SOPS-encrypted secre
 
 ## Next: Phase 2
 
-Data and backtest (C7, S6, F1, F2, F4). Before the first Python service: choose the image builder for non-.NET services (ADR 0009, planned item).
+Data and backtest (C7, S6, F1, F2, F4). The plan was approved on 2026-12-10: ten tasks, starting with ADR 0011 (image builder for non-.NET services). The tasks, the decisions and their reasons are in [plans/phase-2.md](plans/phase-2.md). In short: Kafka stays in Phase 2 as one small broker, stock and lead times are generated because the dataset has none, the dataset's errors are kept for the data-quality report, and acceptance rate waits for Phase 3.
+
+| Task | Result | Commit | ADR |
+|---|---|---|---|
+| 1. Image builder for non-.NET services | ⬜ next | | 0011 |
+| 2. CloudNativePG + TimescaleDB, Strimzi Kafka | ⬜ | | |
+| 3. F1 dataset and stock/lead-time generator | ⬜ | | |
+| 4. CSV/Excel connector | ⬜ | | |
+| 5. REST connector and mock ERP | ⬜ | | |
+| 6. Data-quality report | ⬜ | | |
+| 7. Publish sales and stock events | ⬜ | | |
+| 8. Python workspace: forecast, evals, finetune | ⬜ | | |
+| 9. Backtest | ⬜ | | |
+| 10. Demo, learning doc, ROADMAP | ⬜ | | |

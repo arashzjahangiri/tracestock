@@ -1,0 +1,57 @@
+# Phase 2 plan: data and backtest
+
+Phase 2 covers weeks 4–6 and delivers five features: F1 (Customer A dataset), F2 (connectors), F4 (data-quality report), S6 (Python AI layer) and C7 (backtest). The plan below was approved on 2026-12-10, before any Phase 2 code was written. Work had not started when this file was written; progress is tracked in [ROADMAP.md](../ROADMAP.md).
+
+## Starting point
+
+Phase 1 is complete. The platform runs on k3d with Argo CD, Harbor, ARC runners and the observability stack, and `Ingestion.Api` is deployed through the signed release pipeline. On a new machine, `pwsh deploy/k3d/up.ps1` builds the cluster and rebuilds any deployed image the local Harbor lacks ([ADR 0010](../adr/0010-rebuild-missing-images-per-machine.md)), so no Release run is needed first. The machine setup is in [new-machine.md](../new-machine.md).
+
+## Decision 1: keep Kafka in Phase 2 (inside the box)
+
+Two designs were compared.
+
+**Inside the box** follows ARCHITECTURE.md as written. Ingestion publishes `sales.recorded` and `stock.changed` to Kafka, keyed by store and SKU, and the backtest replays that Kafka history. This keeps principle 5 ("every state change is an event, which is how backtesting works") and builds the same replay path the Phase 3 agents will use. The cost is memory and time: Kafka and the Strimzi operator add roughly 1–1.5 GB to a cluster that already idles near 3.5 GB, and the 8 GB one.com server is the deploy target.
+
+**Outside the box** would skip Kafka until Phase 3. Ingestion writes to PostgreSQL/TimescaleDB and exports Parquet, and the backtest is a deterministic DuckDB replay. This saves about a week and about 1 GB of RAM, and the backtest becomes faster and easier to reproduce. It breaks principle 5, though, so Phase 3 would need a second replay path or a later Kafka-based backtest.
+
+**Chosen: inside the box.** Event replay is one of the project's selling points, and Phase 3 needs Kafka anyway. To limit the memory cost, Kafka runs as **one broker in KRaft mode with a 512 MB heap**.
+
+## Decision 2: generate stock and lead times
+
+The UCI Online Retail II dataset contains only sales: invoices, SKUs, quantities, prices, customers and cancellations. It has no stock levels and no supplier lead times. The backtest cannot measure stock-outs or inventory cost without them. So task 3 adds a **seeded, repeatable generator** for opening stock, receipts and lead times per SKU. The seed is fixed so every run and every machine gets the same data, and the generator's rules are documented next to it.
+
+## Decision 3: keep the dataset's errors
+
+F1 says the raw data loads "with its errors kept". The known problems (cancelled invoices whose number starts with `C`, negative quantities, missing customer IDs, duplicate rows) are not cleaned away at load time. They are the test input for the data-quality report (F4), which must find and list them.
+
+## Decision 4: acceptance rate waits for Phase 3
+
+C7's report shows stock-out rate, inventory cost and acceptance rate. Acceptance rate needs proposals that a planner approved or rejected, and those only exist once the Phase 3 agents and the Phase 4 approval flow exist. So the Phase 2 report shows the first two KPIs for real and marks acceptance rate as "available after P3". It is never filled with a made-up number.
+
+## Tasks
+
+The tasks run in this order, because each one needs the one before it. Every task ends with an update of ROADMAP.md, and every design choice inside a task gets an inside/outside-the-box proposal and approval before code.
+
+| # | Task | Feature | Done when |
+|---|---|---|---|
+| 1 | ADR 0011: image builder for non-.NET services. Preferred: rootless BuildKit called with `buildctl` from the ARC runner; alternative: Buildah ([ADR 0009](../adr/0009-base-image-and-vulnerability-loop.md), planned item) | prerequisite | ADR approved; a sample Python image is built, scanned and signed in Harbor without privileges |
+| 2 | Data platform through Argo CD: CloudNativePG with TimescaleDB, Strimzi Kafka (KRaft, 1 broker, 512 MB heap) | base | Both are Healthy in Argo; `up.ps1` stays fast; memory use measured and written down |
+| 3 | F1 dataset: fetch script and raw tables, errors kept; seeded stock and lead-time generator | F1 | Raw data loads; same seed gives the same data on every machine |
+| 4 | CSV/Excel connector in `src/Ingestion.Api` | F2 | Integration tests with Testcontainers pass |
+| 5 | REST connector and mock ERP (Dynamics OData and SAP formats) | F2 | Integration tests with Testcontainers pass |
+| 6 | Data-quality report at import | F4 | Report lists missing, wrong and duplicate values from the real dataset |
+| 7 | Publish `sales.recorded` and `stock.changed` to Kafka, keyed by store + SKU | base for C7 | Events land in order per SKU; a trace covers import → Kafka |
+| 8 | Python workspace (uv): `python/forecast` (FastAPI + statsforecast), `python/evals` and `python/finetune` skeletons, pytest in CI | S6 | All three are Python packages whose pytest runs in CI; forecast is deployed |
+| 9 | `python/backtest`: replay Kafka, compare a simple reorder rule with a forecast-based rule | C7 | Report shows stock-out rate and inventory cost; acceptance rate marked "available after P3" |
+| 10 | Close the phase: `deploy/k3d/demo.ps1` stages, `docs/demos/p2-data.md`, `docs/learning/phase-2.md` (same depth as phase-1.md), ROADMAP | close | Demo passes end to end |
+
+## Working agreements
+
+- After each task's code, stop with the work uncommitted, show the files, the test evidence and a commit title, and wait for approval.
+- Commits have a title only, under 10 words.
+- Release and demo runs add bot commits to `main`, so always `git pull --rebase` before pushing, then run `pwsh deploy/k3d/sync.ps1`.
+
+## Open risks
+
+- `up.ps1` has not yet been tested on Kubuntu with a missing image, nor with `-Recreate` on an empty Harbor (ADR 0010).
+- The memory budget for the 8 GB server must be re-measured after task 2.
