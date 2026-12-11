@@ -71,7 +71,7 @@ Data and backtest (C7, S6, F1, F2, F4). The plan was approved on 2026-12-10: ten
 
 | Task | Result | Commit | ADR |
 |---|---|---|---|
-| 1. Image builder for non-.NET services | 🟡 built; CI check runs after the push | | 0011 |
+| 1. Image builder for non-.NET services | ✅ rootless BuildKit; Python image built, scanned, signed (check run 48787228158) | `19a47b2` | 0011 |
 | 2. CloudNativePG + TimescaleDB, Strimzi Kafka | ⬜ | | |
 | 3. F1 dataset and stock/lead-time generator | ⬜ | | |
 | 4. CSV/Excel connector | ⬜ | | |
