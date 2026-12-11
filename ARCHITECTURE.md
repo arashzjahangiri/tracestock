@@ -472,6 +472,8 @@ Each tool choice gets an ADR in `docs/adr/`. Accepted so far:
 | [0007](docs/adr/0007-hand-written-helm-charts.md) | Hand-written Helm charts per service |
 | [0008](docs/adr/0008-ci-cd-pipeline.md) | CI/CD: test, build, sign with cosign, deploy through Git |
 | [0009](docs/adr/0009-base-image-and-vulnerability-loop.md) | Ubuntu chiseled base, weekly rebuild + daily re-scan, runners without Docker |
+| [0010](docs/adr/0010-rebuild-missing-images-per-machine.md) | Each machine rebuilds the deployed images its Harbor lacks |
+| [0011](docs/adr/0011-rootless-buildkit-image-builder.md) | Rootless BuildKit builds images for non-.NET services |
 
 These decisions are open and need an ADR first:
 

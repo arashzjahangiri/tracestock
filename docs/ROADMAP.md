@@ -29,7 +29,7 @@ Status: ✅ done · 🟡 in progress · ⬜ not started
 | C6 | Eval suite as a CI gate | CI stops the release when the score is below the limit | P5 | ⬜ | |
 | C7 | Backtesting with KPIs against a simple reorder rule | Report shows stock-out rate, inventory cost, acceptance rate | P2 | ⬜ | |
 | C8 | End-to-end observability | One trace goes from the Kafka event to the approved PO | P3 | 🟡 | Base done in P1: OTel Collector, Tempo, Loki, Prometheus; `/hello` trace found by `demo.ps1` |
-| L1 | 10 or more ADRs | Each tool choice has an ADR in the repo | P8 | 🟡 | 10 ADRs in [docs/adr](adr) |
+| L1 | 10 or more ADRs | Each tool choice has an ADR in the repo | P8 | 🟡 | 11 ADRs in [docs/adr](adr) |
 | L2 | Agent golden path (template) | A new agent is added in one hour from the template | P7 | ⬜ | |
 | L3 | AI engineering standard | Prompt review, eval limits and model release rules are written | P8 | ⬜ | |
 | L4 | Cost and latency budget per proposal | Grafana alerts fire when a budget is exceeded | P6 | ⬜ | |
@@ -71,7 +71,7 @@ Data and backtest (C7, S6, F1, F2, F4). The plan was approved on 2026-12-10: ten
 
 | Task | Result | Commit | ADR |
 |---|---|---|---|
-| 1. Image builder for non-.NET services | ⬜ next | | 0011 |
+| 1. Image builder for non-.NET services | 🟡 built; CI check runs after the push | | 0011 |
 | 2. CloudNativePG + TimescaleDB, Strimzi Kafka | ⬜ | | |
 | 3. F1 dataset and stock/lead-time generator | ⬜ | | |
 | 4. CSV/Excel connector | ⬜ | | |

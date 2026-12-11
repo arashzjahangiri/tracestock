@@ -1,0 +1,66 @@
+# mTLS for buildkitd (ADR 0011). A dedicated CA, so only certificates made for BuildKit can talk to
+# it; a certificate from the main tracestock-ca (for example Grafana's) cannot.
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: buildkit-selfsigned
+  namespace: arc-runners
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: buildkit-ca
+  namespace: arc-runners
+spec:
+  isCA: true
+  commonName: TraceStock BuildKit CA
+  secretName: buildkit-ca
+  duration: 87600h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    name: buildkit-selfsigned
+    kind: Issuer
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: buildkit-ca
+  namespace: arc-runners
+spec:
+  ca:
+    secretName: buildkit-ca
+---
+# Served by buildkitd.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: buildkitd-server
+  namespace: arc-runners
+spec:
+  secretName: buildkitd-tls
+  dnsNames:
+    - buildkitd
+    - buildkitd.arc-runners.svc
+    - buildkitd.arc-runners.svc.cluster.local
+  usages: ["server auth", "digital signature", "key encipherment"]
+  issuerRef:
+    name: buildkit-ca
+    kind: Issuer
+---
+# Presented by the ARC runner pods (mounted by deploy/gitops/platform/arc/runners.yaml).
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: buildkit-client
+  namespace: arc-runners
+spec:
+  secretName: buildkit-client-tls
+  commonName: arc-runner
+  usages: ["client auth", "digital signature", "key encipherment"]
+  issuerRef:
+    name: buildkit-ca
+    kind: Issuer

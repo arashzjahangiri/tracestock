@@ -1,0 +1,68 @@
+name: Build an image with BuildKit
+description: >
+  Builds a Dockerfile on the in-cluster rootless BuildKit and pushes it to Harbor (ADR 0011).
+  For services the .NET SDK cannot build. Needs the trust-ca action first (buildctl fetches
+  Harbor's login token itself), HARBOR_* from the runner pod's Secrets, and the client
+  certificate mounted at /etc/buildkit-client.
+inputs:
+  context:
+    description: Build context directory
+    required: true
+  dockerfile-dir:
+    description: Directory that holds the Dockerfile (defaults to the context)
+    default: ""
+  repository:
+    description: Repository name inside the Harbor project, e.g. forecast
+    required: true
+  tag:
+    description: Image tag
+    required: true
+  project:
+    description: Harbor project
+    default: tracestock
+  buildkit-version:
+    description: buildctl release; keep in step with the buildkitd image
+    default: "0.35.2"
+  buildkit-sha256:
+    description: SHA-256 of buildkit-v<version>.linux-amd64.tar.gz (the release publishes none)
+    default: 4c4f173e211d644cc02b04f6af5701d570888edcc28509e2b2835fa1cff49b67
+outputs:
+  ref:
+    description: The pushed image by digest
+    value: ${{ steps.build.outputs.ref }}
+runs:
+  using: composite
+  steps:
+    - name: Install buildctl
+      shell: bash
+      env:
+        VERSION: ${{ inputs.buildkit-version }}
+        SHA256: ${{ inputs.buildkit-sha256 }}
+      run: |
+        archive="$RUNNER_TEMP/buildkit.tar.gz"
+        curl -fsSLo "$archive" "https://github.com/moby/buildkit/releases/download/v$VERSION/buildkit-v$VERSION.linux-amd64.tar.gz"
+        echo "$SHA256  $archive" | sha256sum -c -
+        tar -xzf "$archive" -C "$RUNNER_TEMP" bin/buildctl
+
+    - name: Build and push
+      id: build
+      shell: bash
+      env:
+        CONTEXT: ${{ inputs.context }}
+        DOCKERFILE_DIR: ${{ inputs.dockerfile-dir || inputs.context }}
+        IMAGE: ${{ inputs.project }}/${{ inputs.repository }}:${{ inputs.tag }}
+      run: |
+        # buildctl sends registry credentials from a Docker config; keep it in the job's temp dir.
+        export DOCKER_CONFIG="$RUNNER_TEMP/docker"
+        mkdir -p "$DOCKER_CONFIG"
+        auth=$(printf '%s:%s' "$HARBOR_USERNAME" "$HARBOR_PASSWORD" | base64 -w0)
+        printf '{"auths":{"%s":{"auth":"%s"}}}' "$HARBOR_REGISTRY" "$auth" > "$DOCKER_CONFIG/config.json"
+        "$RUNNER_TEMP/bin/buildctl" --addr tcp://buildkitd.arc-runners.svc:1234 \
+          --tlscacert /etc/buildkit-client/ca.crt \
+          --tlscert /etc/buildkit-client/tls.crt --tlskey /etc/buildkit-client/tls.key \
+          build --frontend dockerfile.v0 --local context="$CONTEXT" --local dockerfile="$DOCKERFILE_DIR" \
+          --output "type=image,name=$HARBOR_REGISTRY/$IMAGE,push=true" \
+          --metadata-file "$RUNNER_TEMP/build-metadata.json"
+        digest=$(jq -r '."containerimage.digest"' "$RUNNER_TEMP/build-metadata.json")
+        [[ "$digest" == sha256:* ]] || { echo "No digest from buildctl: $digest"; exit 1; }
+        echo "ref=$HARBOR_REGISTRY/${IMAGE%%:*}@$digest" >> "$GITHUB_OUTPUT"

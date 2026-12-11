@@ -13,6 +13,8 @@ on:
       - "global.json"
       - "nuget.config"
       - ".github/workflows/release.yml"
+      - ".github/actions/trust-ca/**"
+      - ".github/actions/sign-image/**"
   # Weekly rebuild picks up the patched base image even when our code is unchanged (ADR 0009).
   schedule:
     - cron: "0 3 * * 1"
@@ -29,7 +31,6 @@ env:
   SERVICE: ingestion-api
   PROJECT: src/Ingestion.Api
   CHART_VALUES: deploy/helm/ingestion-api/values.yaml
-  COSIGN_VERSION: 3.1.6
 
 jobs:
   release:
@@ -44,12 +45,7 @@ jobs:
       - name: Build and test
         run: dotnet test --solution TraceStock.slnx
 
-      - name: Trust the TraceStock root CA
-        # Harbor's certificate is signed by it; .NET and cosign read SSL_CERT_FILE.
-        run: |
-          printf '%s\n' "$TRACESTOCK_ROOT_CA" > "$RUNNER_TEMP/tracestock-ca.crt"
-          cat /etc/ssl/certs/ca-certificates.crt "$RUNNER_TEMP/tracestock-ca.crt" > "$RUNNER_TEMP/ca-bundle.crt"
-          echo "SSL_CERT_FILE=$RUNNER_TEMP/ca-bundle.crt" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/trust-ca
 
       - name: Build and push the image
         id: image
@@ -64,49 +60,10 @@ jobs:
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "ref=$HARBOR_REGISTRY/tracestock/$SERVICE@$digest" >> "$GITHUB_OUTPUT"
 
-      - name: Install cosign
-        run: |
-          base="https://github.com/sigstore/cosign/releases/download/v$COSIGN_VERSION"
-          curl -fsSLo "$RUNNER_TEMP/cosign" "$base/cosign-linux-amd64"
-          curl -fsSL "$base/cosign_checksums.txt" | grep ' cosign-linux-amd64$' \
-            | sed "s| cosign-linux-amd64| $RUNNER_TEMP/cosign|" | sha256sum -c -
-          chmod +x "$RUNNER_TEMP/cosign"
-
-      - name: Wait for the Harbor scan
-        # Harbor refuses to serve an image while its scan runs, and cosign must read the manifest.
-        # The first scan on a fresh cluster also downloads the Trivy database, which takes minutes.
-        run: |
-          ref="${{ steps.image.outputs.ref }}"
-          url="https://$HARBOR_REGISTRY/api/v2.0/projects/tracestock/repositories/$SERVICE/artifacts/${ref#*@}?with_scan_overview=true"
-          # curl maps every *.localhost name to 127.0.0.1 itself; in a pod that is the pod, so pin
-          # the address the cluster DNS gives (the rewrite to Traefik, ADR 0006).
-          host="${HARBOR_REGISTRY%%:*}"; port="${HARBOR_REGISTRY##*:}"
-          ip=$(getent hosts "$host" | awk '{print $1; exit}')
-          [[ -n "$ip" ]] || { echo "Cannot resolve $host"; exit 1; }
-          for i in $(seq 1 90); do
-            if json=$(curl -fsS --cacert "$SSL_CERT_FILE" --resolve "$host:$port:$ip" "$url"); then
-              status=$(jq -r '[.scan_overview[]?.scan_status][0] // "Pending"' <<< "$json")
-            else
-              status=Unreachable
-            fi
-            echo "Scan: $status"
-            case "$status" in
-              Success) exit 0 ;;
-              Error|Stopped) echo "Harbor scan ended with $status"; exit 1 ;;
-            esac
-            sleep 10
-          done
-          echo "Scan not done after 15 minutes"; exit 1
-
-      - name: Sign the image
-        # Key-based, no public transparency log: the empty signing config lists no log servers.
-        run: |
-          "$RUNNER_TEMP/cosign" sign --yes --key env://COSIGN_PRIVATE_KEY \
-            --signing-config deploy/cosign/signing-config.json \
-            --registry-username "$HARBOR_USERNAME" --registry-password "$HARBOR_PASSWORD" \
-            "${{ steps.image.outputs.ref }}"
-          "$RUNNER_TEMP/cosign" verify --key deploy/cosign/cosign.pub --insecure-ignore-tlog \
-            "${{ steps.image.outputs.ref }}" > /dev/null
+      - uses: ./.github/actions/sign-image
+        with:
+          image-ref: ${{ steps.image.outputs.ref }}
+          repository: ${{ env.SERVICE }}
 
       - name: Deploy through Git
         # A GITHUB_TOKEN push does not trigger workflows, so this cannot loop.

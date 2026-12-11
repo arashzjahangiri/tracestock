@@ -1,0 +1,13 @@
+name: Trust the TraceStock root CA
+description: >
+  Harbor's certificate is signed by the TraceStock root CA. Adds it to a CA bundle and points
+  SSL_CERT_FILE at it, which .NET, cosign and buildctl all read. Needs TRACESTOCK_ROOT_CA from
+  the runner pod's Secret ci-signing.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        printf '%s\n' "$TRACESTOCK_ROOT_CA" > "$RUNNER_TEMP/tracestock-ca.crt"
+        cat /etc/ssl/certs/ca-certificates.crt "$RUNNER_TEMP/tracestock-ca.crt" > "$RUNNER_TEMP/ca-bundle.crt"
+        echo "SSL_CERT_FILE=$RUNNER_TEMP/ca-bundle.crt" >> "$GITHUB_ENV"

@@ -1,0 +1,26 @@
+name: Image builder check
+
+# Proves the in-cluster rootless BuildKit end to end: build a small Python image, push it to
+# Harbor, wait for the scan and sign it (ADR 0011). Run by hand after BuildKit or action changes.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: tracestock-k3d
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/trust-ca
+      - id: image
+        uses: ./.github/actions/build-image
+        with:
+          context: deploy/buildkit/check
+          repository: buildkit-check
+          tag: sha-${{ github.sha }}-r${{ github.run_number }}
+      - uses: ./.github/actions/sign-image
+        with:
+          image-ref: ${{ steps.image.outputs.ref }}
+          repository: buildkit-check

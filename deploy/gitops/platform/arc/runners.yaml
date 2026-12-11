@@ -7,11 +7,13 @@ githubConfigSecret: arc-github-app
 minRunners: 0
 maxRunners: 2
 
-# No Docker-in-Docker: the release job builds with the .NET SDK and signs with cosign, so runner
-# pods stay unprivileged. Jobs that need Docker run on GitHub-hosted runners (ADR 0009).
+# No Docker-in-Docker: .NET images come from the SDK, other images from the rootless BuildKit
+# service, so runner pods stay unprivileged. Jobs that need Docker run on GitHub-hosted runners
+# (ADR 0009, ADR 0011).
 
 # Release jobs read the Harbor robot and the signing material as env vars; both Secrets come from
 # OpenTofu (deploy/tofu/harbor, deploy/tofu/arc.tf), so they never become GitHub secrets (ADR 0008).
+# The BuildKit client certificate comes from cert-manager (deploy/gitops/platform/buildkit).
 template:
   spec:
     containers:
@@ -23,6 +25,14 @@ template:
               name: harbor-robot-ci
           - secretRef:
               name: ci-signing
+        volumeMounts:
+          - name: buildkit-client
+            mountPath: /etc/buildkit-client
+            readOnly: true
+    volumes:
+      - name: buildkit-client
+        secret:
+          secretName: buildkit-client-tls
 
 controllerServiceAccount:
   namespace: arc-systems
