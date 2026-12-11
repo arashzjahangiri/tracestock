@@ -37,7 +37,8 @@ while ($i -lt $lines.Count) {
         while ($i -lt $lines.Count -and $lines[$i] -notmatch '^```') { $buf += $lines[$i]; $i++ }
         $i++
         if ($lang -eq 'mermaid') { Add-Block 'figure' "<figure><img src=`"$(Get-MermaidUrl ($buf -join "`n"))`"></figure>" }
-        else { Add-Block 'pre' "<pre><code>$(ConvertTo-Html ($buf -join "`n"))</code></pre>" }
+        # Medium splits a code block at an empty line, so empty lines carry one non-breaking space.
+        else { Add-Block 'pre' "<pre><code>$((ConvertTo-Html ($buf -join "`n")) -replace '(?m)^$', '&nbsp;')</code></pre>" }
         continue
     }
     if ($line -match '^\|') {
@@ -57,7 +58,8 @@ while ($i -lt $lines.Count) {
         continue
     }
     if ($line -match '^(#{1,3}) (.+)$') {
-        $tag = @{ 1 = 'h1'; 2 = 'h2'; 3 = 'h3' }[$Matches[1].Length]
+        # Medium has two heading sizes: h1/h2 become its large heading, h4 its small one.
+        $tag = @{ 1 = 'h1'; 2 = 'h2'; 3 = 'h4' }[$Matches[1].Length]
         Add-Block 'h' "<$tag>$(Format-Inline $Matches[2])</$tag>"; $i++; continue
     }
     if ($line -match '^> ?(.*)$') {
