@@ -48,6 +48,7 @@ Sources: [learning guide](../../learning/phase-1.md) ("What went wrong" sections
 | 38 | 37 Medium findings in the base image | Chiseled base, weekly rebuild, daily re-scan (ADR 0009) | 16 | ✅ |
 | 39 | Privileged Docker-in-Docker runners | Removed; .NET builds without Docker (ADR 0009) | 16 | ✅ |
 | 40 | New machine: no git identity, no PowerShell | Checklist in the final article | 17 | ✅ |
+| 41 | Grafana killed by its liveness probe while starting slowly after a reboot (`CrashLoopBackOff`, `up.ps1` "Apps not ready") | `livenessProbe.failureThreshold: 30` | 11 | ✅ |
 
 ## 2. One-time creation steps (from scratch)
 

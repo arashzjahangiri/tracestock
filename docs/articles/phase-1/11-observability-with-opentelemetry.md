@@ -447,6 +447,15 @@ The traces were already clean, because of the `Filter` above. The logs needed on
 
 After the next deploy, Loki received zero lines per minute from the probes. Nothing was lost: request timings live in the traces and metrics. (The file has since gained a `Build` section, explained in Article 14.)
 
+**Grafana restarted in a loop after a reboot.** On the laptop with a spinning hard disk, Grafana sat in `CrashLoopBackOff` after a restart, and `up.ps1` stopped with "Apps not ready". Its log showed a normal start, still busy with database migrations and plugin loading, and then it was gone. `kubectl describe pod` explained why: `Liveness probe failed: connection refused`, then `Container grafana failed liveness probe, will be restarted`. The chart waits 60 seconds and then allows 10 failed checks, 10 seconds apart. That is under three minutes, and on a slow disk, with every other pod starting at the same time, Grafana needed longer before it listened on port 3000. Every restart began the slow start from zero. Commit `4dd3cfe` adds this to the `grafana:` block of `kube-prometheus-stack.yaml`:
+
+```yaml
+  livenessProbe:
+    failureThreshold: 30
+```
+
+Helm merges this into the chart's own probe, so the path, the 60 second delay and the 10 second interval stay. Only the number of failures allowed changes, which gives about six minutes. This is the same lesson as Harbor's database in Article 12: **a liveness probe must allow for the slowest start you will really see**, or it causes the outage it is meant to fix.
+
 ## Try it yourself
 
 With the platform running, call the service and keep its trace ID:
