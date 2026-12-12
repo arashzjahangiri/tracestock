@@ -31,6 +31,10 @@ grafana:
   persistence:
     enabled: true
     size: 1Gi
+  # On a slow disk Grafana's first start after a reboot took longer than the default
+  # 60 s + 10 x 10 s, so the liveness probe killed it in a loop. Allow about 6 minutes.
+  livenessProbe:
+    failureThreshold: 30
   ingress:
     enabled: true
     ingressClassName: traefik
