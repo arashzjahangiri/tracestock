@@ -147,4 +147,4 @@ Every important choice in this series was written down as a short **architecture
 
 ## Next
 
-In the first article, we start at the very bottom of the stack: what a container image really is, why it is built in layers, and the difference between a tag and a digest. That difference turns out to matter a great deal when we sign images in Part 5.
+In the first article, we start at the very bottom of the stack: what a container image really is, why it is built in layers, and the difference between a tag and a digest. That difference turns out to matter a great deal when we sign images in Part 4.

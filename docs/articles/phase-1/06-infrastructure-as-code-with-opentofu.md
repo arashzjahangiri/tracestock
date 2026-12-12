@@ -1,4 +1,4 @@
-# Infrastructure as Code with OpenTofu: Your First Module
+# 6. Infrastructure as Code with OpenTofu: Your First Module
 
 *Part 6 of the series "Building a Production-Grade Platform on Your Laptop". How to describe infrastructure in files, let a tool create it, and run that tool again and again without breaking anything. With the real bootstrap code of a working platform.*
 

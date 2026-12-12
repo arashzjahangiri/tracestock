@@ -1,4 +1,4 @@
-# A Real Kubernetes Cluster on Your Laptop with k3d
+# 4. A Real Kubernetes Cluster on Your Laptop with k3d
 
 *Part 4 of the series "Building a Production-Grade Platform on Your Laptop". How to run a two-node Kubernetes cluster as Docker containers, configure it in one file, keep images on local disk, and make it survive a reboot.*
 
@@ -189,7 +189,7 @@ This section decides where the nodes download images from. It is important enoug
 - **`create`** makes a small, empty registry next to the cluster, published at `127.0.0.1:5000`. It is handy for quick experiments.
 - **`use`** connects four existing registries to the cluster's network. These are the **caches**, which the start script creates before the cluster.
 - **`config`** is written into each node's containerd configuration. Under **`mirrors`**, every public registry gets a local mirror: when a node needs an image from `docker.io`, it asks `k3d-docker-io-cache:5000` instead.
-- Under **`configs`**, the nodes are told not to verify the HTTPS certificate of our own Harbor. This is a deliberate, local-only compromise. Harbor's certificate comes from a certificate authority that runs **inside** the cluster (Article 10), and that authority does not exist yet when the nodes start, so the nodes cannot be given its certificate in advance. The image's integrity is still checked by its digest, and from Part 5 on, by its signature.
+- Under **`configs`**, the nodes are told not to verify the HTTPS certificate of our own Harbor. This is a deliberate, local-only compromise. Harbor's certificate comes from a certificate authority that runs **inside** the cluster (Article 10), and that authority does not exist yet when the nodes start, so the nodes cannot be given its certificate in advance. The image's integrity is still checked by its digest, and from Part 4 on, by its signature.
 
 ### Options for k3s itself
 
@@ -381,6 +381,13 @@ k3s includes a component that enforces NetworkPolicies, the firewall rules betwe
 The lesson from all three is the same one a backend developer applies to services: **every wait needs a time limit, and every failure must stop the process with a clear message**. A script that hangs silently is worse than one that fails loudly.
 
 ## Try it yourself
+
+On Linux, check one kernel setting first. Every k3s node watches many files for changes, through a kernel feature called inotify, and each watcher counts against a per-user limit. On the project's Kubuntu machine, the default of 128 inotify instances was not enough for a cluster. Raise the limits once, and they stay raised after a reboot:
+
+```sh
+printf 'fs.inotify.max_user_instances=512\nfs.inotify.max_user_watches=524288\n' | sudo tee /etc/sysctl.d/99-k3d.conf
+sudo sysctl --system
+```
 
 This small configuration gives you a two-node cluster with loopback-only ports and a pinned version. Save it as `my-cluster.yaml`:
 

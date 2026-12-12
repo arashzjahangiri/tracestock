@@ -1,4 +1,4 @@
-# One Toolbox for Every Machine: Pinned CLIs in a Docker Image
+# 3. One Toolbox for Every Machine: Pinned CLIs in a Docker Image
 
 *Part 3 of the series "Building a Production-Grade Platform on Your Laptop". How to put every command-line tool a platform needs into one Docker image, pin and verify each version, and run the tools as if they were installed, so that a new machine needs only Docker, PowerShell and git.*
 

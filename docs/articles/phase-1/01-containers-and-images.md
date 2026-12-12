@@ -1,4 +1,4 @@
-# Containers and Images, Explained for Backend Developers
+# 1. Containers and Images, Explained for Backend Developers
 
 *Part 1 of the series "Building a Production-Grade Platform on Your Laptop". What an image really is, how it is built in layers, and why the difference between a tag and a digest matters.*
 

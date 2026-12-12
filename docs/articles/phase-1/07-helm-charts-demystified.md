@@ -1,4 +1,4 @@
-# Helm Charts Demystified: Templates, Values and Helpers
+# 7. Helm Charts Demystified: Templates, Values and Helpers
 
 *Part 7 of the series "Building a Production-Grade Platform on Your Laptop". What a Helm chart is, how a few settings become complete Kubernetes files, and how to check the result before it reaches a cluster. Explained with the real chart of a running service.*
 

@@ -1,4 +1,4 @@
-# GitOps with Argo CD: Let Git Run Your Cluster
+# 8. GitOps with Argo CD: Let Git Run Your Cluster
 
 *Part 8 of the series "Building a Production-Grade Platform on Your Laptop". How a program inside the cluster keeps it equal to a Git repository, how a whole platform installs itself in the right order, and what happens in the minute between a commit and a running pod.*
 

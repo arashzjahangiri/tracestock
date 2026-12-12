@@ -1,4 +1,4 @@
-# Kubernetes from Zero: Pods, Deployments, Services and Ingress
+# 2. Kubernetes from Zero: Pods, Deployments, Services and Ingress
 
 *Part 2 of the series "Building a Production-Grade Platform on Your Laptop". How Kubernetes keeps your containers running, explained with the real manifests and the real output of a working cluster.*
 
