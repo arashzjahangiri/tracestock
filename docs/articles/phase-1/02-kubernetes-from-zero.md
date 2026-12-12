@@ -120,7 +120,7 @@ Pods are **temporary by design**. When a pod dies, it is not repaired; it is rep
 
 ## Deployments: keeping the right pods running
 
-A **Deployment** describes a service that should always be running: which image, how many copies, and how each copy is configured. Here is the real Deployment of the TraceStock ingestion API, exactly as it is sent to the cluster. It is generated from a Helm chart, which Article 5 explains; for now, read it as plain YAML.
+A **Deployment** describes a service that should always be running: which image, how many copies, and how each copy is configured. Here is the real Deployment of the TraceStock ingestion API, exactly as it is sent to the cluster. It is generated from a Helm chart, which Article 7 explains; for now, read it as plain YAML.
 
 ```yaml
 apiVersion: apps/v1
@@ -168,7 +168,7 @@ spec:
               memory: 256Mi
 ```
 
-We have removed a few lines about security and telemetry to keep the example readable; they come back in Articles 8 and 16. Let us go through the rest from top to bottom.
+We have removed a few lines about security and telemetry to keep the example readable; they come back in Articles 11 and 14. Let us go through the rest from top to bottom.
 
 - **`metadata.name: ingestion-api`** is the Deployment's name. Pods created by it are named after it, with random suffixes.
 - **`metadata.labels`** tag the Deployment itself. The `version` label records which build is running, so you can see it at a glance.
@@ -190,7 +190,7 @@ You send this file to the cluster with one command:
 kubectl apply -f deployment.yaml
 ```
 
-`kubectl apply` means "make the cluster's desired state match this file". If the object does not exist, it is created. If it exists, it is updated. Running it twice with the same file changes nothing. In this series you will rarely run it by hand, because Argo CD (Article 6) applies everything from Git for you.
+`kubectl apply` means "make the cluster's desired state match this file". If the object does not exist, it is created. If it exists, it is updated. Running it twice with the same file changes nothing. In this series you will rarely run it by hand, because Argo CD (Article 8) applies everything from Git for you.
 
 ## ReplicaSets and rolling updates
 
@@ -359,7 +359,7 @@ Server: Kestrel
 {"message":"Hello from TraceStock ingestion","version":"sha-19a47b2-r9","traceId":"c2ea337fde9f1ecfb030d6d1fcaabaa1"}
 ```
 
-The `version` field confirms which build answered. The `traceId` lets us find this exact request in the tracing tool of Article 8. Port 9080 is how the laptop reaches Traefik inside the cluster; Article 3 shows how that port is wired, and Article 7 adds HTTPS on port 9443.
+The `version` field confirms which build answered. The `traceId` lets us find this exact request in the tracing tool of Article 11. Port 9080 is how the laptop reaches Traefik inside the cluster; Article 4 shows how that port is wired, and Article 10 adds HTTPS on port 9443.
 
 ## The pieces together
 
@@ -415,4 +415,4 @@ kubectl get endpointslices -n tracestock
 
 ## Next
 
-Everything in this article ran on a real cluster on a laptop. In the next article we build that cluster: k3d runs Kubernetes nodes as Docker containers, and with a small configuration file and one command you get a two-node cluster, its own image caches, and the port wiring that let our `curl` reach Traefik.
+Everything in this article ran on a real cluster on a laptop, and Article 4 builds that cluster. Building it takes tools: k3d, kubectl, Helm, OpenTofu and a few more. In the next article we put every one of them into a single Docker image with pinned versions, so that a new machine needs only Docker, PowerShell and git, and every machine runs exactly the same tools.

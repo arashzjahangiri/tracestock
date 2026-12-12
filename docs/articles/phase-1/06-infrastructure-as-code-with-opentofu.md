@@ -1,6 +1,6 @@
 # Infrastructure as Code with OpenTofu: Your First Module
 
-*Part 4 of the series "Building a Production-Grade Platform on Your Laptop". How to describe infrastructure in files, let a tool create it, and run that tool again and again without breaking anything. With the real bootstrap code of a working platform.*
+*Part 6 of the series "Building a Production-Grade Platform on Your Laptop". How to describe infrastructure in files, let a tool create it, and run that tool again and again without breaking anything. With the real bootstrap code of a working platform.*
 
 ## Three ways to set up a system
 
@@ -20,7 +20,7 @@ OpenTofu itself knows nothing about Kubernetes, clouds or passwords. That knowle
 
 ## What OpenTofu does in this project, and what it does not
 
-A newcomer might expect OpenTofu to install the whole platform. It deliberately does not. The project's second architecture decision, ADR 0002, gives OpenTofu only one job: **bootstrap**. It installs Argo CD, gives it the few secrets that cannot come from Git, and points it at the repository. From then on, Argo CD installs everything else from Git (Article 6).
+A newcomer might expect OpenTofu to install the whole platform. It deliberately does not. The project's second architecture decision, ADR 0002, gives OpenTofu only one job: **bootstrap**. It installs Argo CD, gives it the few secrets that cannot come from Git, and points it at the repository. From then on, Argo CD installs everything else from Git (Article 8).
 
 ```mermaid
 flowchart LR
@@ -35,7 +35,7 @@ Why split the work like this? Something has to install Argo CD before Argo CD ca
 
 ## Your first module, line by line
 
-A **module** is simply a folder of `.tf` files that OpenTofu reads together. The project's module is `deploy/tofu`. The smallest complete example in it is `grafana.tf`, which gives the Grafana dashboard (Article 8) a stable administrator password. Here is the whole file:
+A **module** is simply a folder of `.tf` files that OpenTofu reads together. The project's module is `deploy/tofu`. The smallest complete example in it is `grafana.tf`, which gives the Grafana dashboard (Article 11) a stable administrator password. Here is the whole file:
 
 ```hcl
 # Grafana's admin login. Without it the chart renders a new random password on every Argo CD
@@ -123,7 +123,7 @@ provider "kubernetes" {
 - **`required_version = ">= 1.10"`** refuses to run with an older OpenTofu. The project uses version 1.13.11.
 - **`required_providers`** lists each provider with its **`source`**, an address in the provider registry, and a **`version`** constraint.
 - **`"~> 3.1"`** means "3.1 or newer, but below 4.0": accept bug fixes and new features, but never a new major version, which may break things. **`">= 2.36"`** is looser: any version from 2.36 on.
-- **`provider "kubernetes" { ... }`** configures the provider: which cluster to talk to. **`config_path`** is the kubeconfig file from Article 3, and **`config_context`** picks our cluster in it. Both come from variables, which we look at next. **`pathexpand`** turns `~` into the home folder.
+- **`provider "kubernetes" { ... }`** configures the provider: which cluster to talk to. **`config_path`** is the kubeconfig file from Article 4, and **`config_context`** picks our cluster in it. Both come from variables, which we look at next. **`pathexpand`** turns `~` into the home folder.
 
 Constraints still allow a range of versions. The exact versions that were chosen are written to a file named `.terraform.lock.hcl`, together with checksums of the downloads. That file is committed to Git, so every machine uses exactly the same provider builds.
 
@@ -153,7 +153,7 @@ The code reads a variable as `var.kubeconfig_path`. A value can be given on the 
 
 ## Installing Argo CD with a Helm chart
 
-The most important resource in the module installs Argo CD. Argo CD is distributed as a **Helm chart**, a package of Kubernetes files with settings (Article 5 explains Helm in detail). The Helm provider installs charts from OpenTofu. This is from `main.tf`:
+The most important resource in the module installs Argo CD. Argo CD is distributed as a **Helm chart**, a package of Kubernetes files with settings (Article 7 explains Helm in detail). The Helm provider installs charts from OpenTofu. This is from `main.tf`:
 
 ```hcl
 resource "helm_release" "argo_cd" {
@@ -200,7 +200,7 @@ locals {
 }
 ```
 
-- **`data "sops_file" "platform"`** is a **data source**. A resource creates something, while a data source only **reads** something that already exists. This one reads the encrypted file `secrets/platform.enc.yaml` and decrypts it. Article 10 explains how the encryption works.
+- **`data "sops_file" "platform"`** is a **data source**. A resource creates something, while a data source only **reads** something that already exists. This one reads the encrypted file `secrets/platform.enc.yaml` and decrypts it. Article 5 explains how the encryption works.
 - **`locals { secrets = ... }`** defines a **local value**: a short name for an expression, used in many places. Every file in the module can now write `local.secrets["..."]` instead of the long data source path.
 
 ## State: how OpenTofu remembers
@@ -325,7 +325,7 @@ resource "harbor_robot_account" "ci" {
 
 ## Try it yourself
 
-With the k3d cluster from Article 3 running, create a folder with one file, `main.tf`:
+With the k3d cluster from Article 4 running, create a folder with one file, `main.tf`:
 
 ```hcl
 terraform {

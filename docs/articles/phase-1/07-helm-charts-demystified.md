@@ -1,6 +1,6 @@
 # Helm Charts Demystified: Templates, Values and Helpers
 
-*Part 5 of the series "Building a Production-Grade Platform on Your Laptop". What a Helm chart is, how a few settings become complete Kubernetes files, and how to check the result before it reaches a cluster. Explained with the real chart of a running service.*
+*Part 7 of the series "Building a Production-Grade Platform on Your Laptop". What a Helm chart is, how a few settings become complete Kubernetes files, and how to check the result before it reaches a cluster. Explained with the real chart of a running service.*
 
 ## The problem Helm solves
 
@@ -92,7 +92,7 @@ resources:
 - **The comment** warns humans that a machine edits the next line. We come back to it later.
 - **`replicas`** is the number of pods.
 - **`ingress.host`** is the host name the Ingress answers to.
-- **`otel`** holds the telemetry settings of Article 8.
+- **`otel`** holds the telemetry settings of Article 11.
 - **`resources`** holds the CPU and memory requests and limits from Article 2, as one block.
 
 Values are organised as a tree, and templates read them by path: `.Values.image.tag`, `.Values.ingress.host`. Grouping related settings, as `image` and `otel` are grouped here, keeps a growing file readable.
@@ -214,11 +214,11 @@ helm lint deploy/helm/ingestion-api
 
 With the plain Helm command line, you install a chart into a cluster with `helm install`, and Helm records it as a **release**: a named installation with a history. `helm upgrade` moves a release to new values, and `helm rollback` returns to an earlier version from that history.
 
-This project uses that mechanism only for the bootstrap: OpenTofu installs Argo CD and its root application as two Helm releases (Article 4). Everything else is installed by Argo CD, and Argo CD uses Helm differently. It only **renders** the chart, like `helm template`, and then applies the resulting YAML itself, comparing it with the cluster as it does for any other files. That is why `helm list --all-namespaces` shows only four releases: those two, plus `traefik` and `traefik-crd`, which k3s installs for itself. Our service and the rest of the platform are not among them. The history and rollback come from Git instead (Article 6).
+This project uses that mechanism only for the bootstrap: OpenTofu installs Argo CD and its root application as two Helm releases (Article 6). Everything else is installed by Argo CD, and Argo CD uses Helm differently. It only **renders** the chart, like `helm template`, and then applies the resulting YAML itself, comparing it with the cluster as it does for any other files. That is why `helm list --all-namespaces` shows only four releases: those two, plus `traefik` and `traefik-crd`, which k3s installs for itself. Our service and the rest of the platform are not among them. The history and rollback come from Git instead (Article 8).
 
 ## Using someone else's chart
 
-Most of the platform consists of charts written by others. Here is how the monitoring stack is installed. This is an Argo CD Application, which Article 6 explains fully; for now, look at the `sources` part:
+Most of the platform consists of charts written by others. Here is how the monitoring stack is installed. This is an Argo CD Application, which Article 8 explains fully; for now, look at the `sources` part:
 
 ```yaml
 spec:
@@ -245,7 +245,7 @@ This pattern keeps a clean separation. The chart's code comes from its authors, 
 
 ## How a release changes exactly one line
 
-Here is the payoff of putting the image tag in `values.yaml`. When the build pipeline (Article 14) has built and signed a new image, it deploys it by editing one line. This is the step in `.github/workflows/release.yml`:
+Here is the payoff of putting the image tag in `values.yaml`. When the build pipeline (Article 15) has built and signed a new image, it deploys it by editing one line. This is the step in `.github/workflows/release.yml`:
 
 ```bash
 sed -i "s/^  tag: .*/  tag: $tag/" "$CHART_VALUES"
@@ -283,7 +283,7 @@ flowchart LR
 
 **A chart that gave a different answer each time.** The Grafana chart has a convenient feature: if you do not provide an admin password, it generates a random one while rendering. That is harmless with `helm install`, which renders once. Argo CD, however, renders charts again and again, for example whenever its cache expires or someone asks it to refresh. Each render produced a new random password. Argo CD saw that the Secret in the cluster no longer matched the rendered one and applied the new password. The Grafana pod carries a checksum of that Secret, so the pod was replaced, and everybody was logged out.
 
-The project measured the damage: Grafana's Deployment reached **revision 17 in one day**, all without a single real change. The Harbor chart had the same flaw with its internal secrets. The fix, shown in Article 4, is to create the passwords once with OpenTofu and tell each chart to use that existing Secret. Since then, forcing a full refresh leaves Grafana on the same revision.
+The project measured the damage: Grafana's Deployment reached **revision 17 in one day**, all without a single real change. The Harbor chart had the same flaw with its internal secrets. The fix, shown in Article 6, is to create the passwords once with OpenTofu and tell each chart to use that existing Secret. Since then, forcing a full refresh leaves Grafana on the same revision.
 
 The rule we took from it applies to every chart you write or use: **rendering must be deterministic**. The same values must always produce the same YAML. Anything random, and anything based on the current time, belongs outside the chart.
 

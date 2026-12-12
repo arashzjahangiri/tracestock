@@ -1,5 +1,5 @@
 # Signs every ingress certificate with the local root CA. The CA secret `tracestock-root-ca`
-# is created by OpenTofu from ~/.tracestock/ca, so it survives a cluster recreate (deploy/tofu/root-ca.tf).
+# is created by OpenTofu from secrets/platform.enc.yaml, so it survives a cluster recreate (deploy/tofu/root-ca.tf).
 apiVersion: cert-manager.io/v1
 kind: ClusterIssuer
 metadata:

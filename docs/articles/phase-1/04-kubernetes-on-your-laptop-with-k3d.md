@@ -1,10 +1,10 @@
 # A Real Kubernetes Cluster on Your Laptop with k3d
 
-*Part 3 of the series "Building a Production-Grade Platform on Your Laptop". How to run a two-node Kubernetes cluster as Docker containers, configure it in one file, keep images on local disk, and make it survive a reboot.*
+*Part 4 of the series "Building a Production-Grade Platform on Your Laptop". How to run a two-node Kubernetes cluster as Docker containers, configure it in one file, keep images on local disk, and make it survive a reboot.*
 
 ## Why a cluster on a laptop?
 
-In the previous article, every command ran against a real Kubernetes cluster. That cluster lives on a laptop. Before we build it, it is worth asking why it should live there at all, since every cloud provider sells Kubernetes as a service.
+In Article 2, every command ran against a real Kubernetes cluster. That cluster lives on a laptop. Before we build it, it is worth asking why it should live there at all, since every cloud provider sells Kubernetes as a service.
 
 A cloud cluster costs money every hour it runs, and it takes many minutes to create. A local cluster costs nothing, starts in seconds, and, most importantly, is **disposable**. When something is confusing or broken, you delete the whole cluster and build it again from Git. That freedom to break things is exactly what you want while learning, and it stays useful later for testing changes before they reach a shared environment.
 
@@ -88,7 +88,7 @@ kubeAPI:
   hostPort: "6550"
 ```
 
-The Kubernetes API is published on the laptop at `127.0.0.1:6550`. The address `127.0.0.1` is **loopback**: it only accepts connections from the laptop itself. Someone on the same Wi-Fi network cannot reach the API, even if they know the port. Every port in this project follows the same rule; Article 12 explains the full networking design.
+The Kubernetes API is published on the laptop at `127.0.0.1:6550`. The address `127.0.0.1` is **loopback**: it only accepts connections from the laptop itself. Someone on the same Wi-Fi network cannot reach the API, even if they know the port. Every port in this project follows the same rule; Article 9 explains the full networking design.
 
 ### Web ports
 
@@ -118,7 +118,7 @@ hostAliases:
 ```
 
 - **`subnet`** fixes the address range of the Docker network. A fixed range gives each container a predictable address, such as `172.28.0.3` for the server. Remember this; it caused one of the problems later in this article.
-- **`hostAliases`** adds a line to each node's hosts file, so that the name `harbor.localhost` means the node itself. The nodes need this to download our own images from Harbor, the private registry of Article 9.
+- **`hostAliases`** adds a line to each node's hosts file, so that the name `harbor.localhost` means the node itself. The nodes need this to download our own images from Harbor, the private registry of Article 12.
 
 ### Files placed inside the cluster
 
@@ -149,7 +149,7 @@ k3s has a useful habit: any Kubernetes file placed in a special folder on the se
 - **`nodeFilters: [server:*]`** places the file on every server node.
 - **`source`** is the file's content. This one tells k3s's built-in Traefik to listen on ports 9080 and 9443 instead of 80 and 443.
 
-The real file has a second entry of the same shape, which adjusts the cluster's DNS so that pods can also reach `harbor.localhost`. Article 12 explains it together with the other networking tricks.
+The real file has a second entry of the same shape, which adjusts the cluster's DNS so that pods can also reach `harbor.localhost`. Article 9 explains it together with the other networking tricks.
 
 ### Image registries and caches
 
@@ -189,7 +189,7 @@ This section decides where the nodes download images from. It is important enoug
 - **`create`** makes a small, empty registry next to the cluster, published at `127.0.0.1:5000`. It is handy for quick experiments.
 - **`use`** connects four existing registries to the cluster's network. These are the **caches**, which the start script creates before the cluster.
 - **`config`** is written into each node's containerd configuration. Under **`mirrors`**, every public registry gets a local mirror: when a node needs an image from `docker.io`, it asks `k3d-docker-io-cache:5000` instead.
-- Under **`configs`**, the nodes are told not to verify the HTTPS certificate of our own Harbor. This is a deliberate, local-only compromise. Harbor's certificate comes from a certificate authority that runs **inside** the cluster (Article 7), and that authority does not exist yet when the nodes start, so the nodes cannot be given its certificate in advance. The image's integrity is still checked by its digest, and from Part 5 on, by its signature.
+- Under **`configs`**, the nodes are told not to verify the HTTPS certificate of our own Harbor. This is a deliberate, local-only compromise. Harbor's certificate comes from a certificate authority that runs **inside** the cluster (Article 10), and that authority does not exist yet when the nodes start, so the nodes cannot be given its certificate in advance. The image's integrity is still checked by its digest, and from Part 5 on, by its signature.
 
 ### Options for k3s itself
 
@@ -209,7 +209,7 @@ options:
 ```
 
 - **`--disable-network-policy`** turns off k3s's network firewall between pods. This is a fix for a real failure, described at the end of this article, and its cost is that NetworkPolicies are not enforced on the local cluster.
-- **`--tls-san=host.docker.internal`** adds a second name to the API server's HTTPS certificate. Our command-line tools run in a container (Article 11), and from inside a container the laptop is reached by the name `host.docker.internal`. Without this line, the tools would reject the API server's certificate because the name does not match.
+- **`--tls-san=host.docker.internal`** adds a second name to the API server's HTTPS certificate. Our command-line tools run in a container (Article 3), and from inside a container the laptop is reached by the name `host.docker.internal`. Without this line, the tools would reject the API server's certificate because the name does not match.
 - **`kubeconfig`** settings make k3d write the cluster's connection details into your `kubectl` configuration and switch to it, so `kubectl` works right after creation.
 
 ## Pull-through caches: images from local disk
@@ -250,7 +250,7 @@ function New-MissingCaches {
 - **`$Caches`** lists the four public registries the platform uses, one cache each, with the upstream address and a laptop port for inspection.
 - **`foreach ... if (Test-ContainerExists ...) { continue }`** skips caches that already exist, so running the script again is harmless.
 - **`Write-Step`** prints a timestamped progress line.
-- **`Invoke-Tool k3d @('registry', 'create', ...)`** runs `k3d registry create`. (`Invoke-Tool` runs the command inside the project's tool container; Article 11 explains it.)
+- **`Invoke-Tool k3d @('registry', 'create', ...)`** runs `k3d registry create`. (`Invoke-Tool` runs the command inside the project's tool container; Article 3 explains it.)
 - **`--port "127.0.0.1:5101"`** publishes the cache on loopback, so you can look inside it from the laptop.
 - **`--proxy-remote-url`** is what turns an ordinary registry into a pull-through cache of that upstream.
 - **`--volume tracestock-...:/var/lib/registry`** stores the images in a named **Docker volume**. This is the key design point: the volume lives outside the cluster. Deleting and recreating the cluster does not touch it.
@@ -425,4 +425,4 @@ k3d cluster delete lab
 
 ## Next
 
-We now have an empty cluster. In the next article we install the first software into it, and we do it the way real infrastructure is managed: as code. OpenTofu reads a few files, installs Argo CD and the platform's secrets, and records what it created, so that running it again changes only what is different.
+We now have an empty cluster. Soon we install the first software into it with OpenTofu, but that software needs secrets first: a key that lets Argo CD read the repository, and later a certificate authority and signing keys. In the next article we create those secrets and keep them in Git, encrypted with SOPS and age, so that every machine and every rebuild gets the same ones.

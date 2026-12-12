@@ -155,11 +155,11 @@ Building image 'tracestock/ingestion-api' with tags 'base-check2' on top of base
 
 The `-extra` suffix appears because the application keeps culture support (time zones, number and date formats), which needs an extra library. The SDK picks the right variant by itself.
 
-Building without a Dockerfile matters later in the series. In Part 5 our build machines run without Docker, for security reasons, and this SDK feature is what makes that possible for .NET services.
+Building without a Dockerfile matters later in the series. In Part 4 our build machines run without Docker, for security reasons, and this SDK feature is what makes that possible for .NET services.
 
 ## Registries: where images live
 
-A **registry** is a server that stores images, as a package feed stores libraries. Docker Hub is the best-known public registry. Microsoft publishes its images on `mcr.microsoft.com`. In this series we run our own private registry, called Harbor, in Article 9.
+A **registry** is a server that stores images, as a package feed stores libraries. Docker Hub is the best-known public registry. Microsoft publishes its images on `mcr.microsoft.com`. In this series we run our own private registry, called Harbor, in Article 12.
 
 A full image name has up to four parts:
 
@@ -212,7 +212,7 @@ docker pull harbor.localhost:9443/tracestock/ingestion-api@sha256:66a6306d...
 
 Two rules follow from this, and the series uses both.
 
-**Sign and verify by digest.** In Article 14, the build pipeline signs each image. It signs the digest, not the tag, because a signature on a tag would say nothing about whatever image the tag points to tomorrow.
+**Sign and verify by digest.** In Article 15, the build pipeline signs each image. It signs the digest, not the tag, because a signature on a tag would say nothing about whatever image the tag points to tomorrow.
 
 **Never reuse a tag for different content in your own pipeline.** This project's pipeline gives every build a unique tag made of the Git commit and the build number:
 
@@ -245,7 +245,7 @@ Chiseled .NET images also **run as a non-root user by default**, with the user n
 docker image inspect tracestock/ingestion-api:base-check --format '{{.Config.User}}'
 ```
 
-The output is `1654`. Article 15 compares several base images with real vulnerability scans.
+The output is `1654`. Article 16 compares several base images with real vulnerability scans.
 
 ## Running a container
 
@@ -256,7 +256,7 @@ docker run --rm -p 127.0.0.1:5199:8080 -e Build__Version=local-test tracestock/i
 ```
 
 - `--rm` removes the container when it stops.
-- `-p 127.0.0.1:5199:8080` **publishes** a port. Inside the container, the web service listens on port 8080. This option forwards port 5199 on your computer to it. The `127.0.0.1` part means "only from this computer": nobody on your network can reach it. Article 12 explains why that matters.
+- `-p 127.0.0.1:5199:8080` **publishes** a port. Inside the container, the web service listens on port 8080. This option forwards port 5199 on your computer to it. The `127.0.0.1` part means "only from this computer": nobody on your network can reach it. Article 9 explains why that matters.
 - `-e Build__Version=local-test` sets an **environment variable** inside the container. Environment variables are the standard way to configure a container from the outside, so the same image can run with different settings in different places. This particular variable is read by the service and shown in its answer.
 - The last argument is the image to run.
 
@@ -266,7 +266,7 @@ Now `curl http://127.0.0.1:5199/hello` answers with a short JSON message that in
 
 Real problems teach more than perfect examples. Here are two we hit that are about images and registries.
 
-**A push that the registry rejected.** Our private registry uses an HTTPS certificate signed by our own certificate authority (Article 7). The first time we pushed an image to it, the push failed:
+**A push that the registry rejected.** Our private registry uses an HTTPS certificate signed by our own certificate authority (Article 10). The first time we pushed an image to it, the push failed:
 
 ```text
 failed to fetch oauth token: Post "https://harbor.localhost:9443/service/token":

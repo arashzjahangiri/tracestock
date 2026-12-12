@@ -1,6 +1,6 @@
 # GitOps with Argo CD: Let Git Run Your Cluster
 
-*Part 6 of the series "Building a Production-Grade Platform on Your Laptop". How a program inside the cluster keeps it equal to a Git repository, how a whole platform installs itself in the right order, and what happens in the minute between a commit and a running pod.*
+*Part 8 of the series "Building a Production-Grade Platform on Your Laptop". How a program inside the cluster keeps it equal to a Git repository, how a whole platform installs itself in the right order, and what happens in the minute between a commit and a running pod.*
 
 ## Two ways to deploy
 
@@ -29,7 +29,7 @@ The project chose pull, and the reasons are the ones that matter in real teams:
 - **History and review.** The state of the cluster is a list of commits. You can read who changed what and why, review a change before it happens, and undo it with `git revert`.
 - **Self-healing.** A change made by hand in the cluster is reverted automatically. Git stays the truth.
 - **Security.** The CI system never holds cluster credentials. Only Argo CD, already inside the cluster, can change it.
-- **Rebuild from scratch.** A new cluster becomes identical to the old one by reading the same repository. Article 3 showed that a complete rebuild takes 5 to 7 minutes.
+- **Rebuild from scratch.** A new cluster becomes identical to the old one by reading the same repository. Article 4 showed that a complete rebuild takes 5 to 7 minutes.
 
 If you are a backend developer, the closest thing you already know is a **reconciliation job**: a background worker that keeps a cache equal to a database. Here, the cluster is the cache, and Git is the database.
 
@@ -37,7 +37,7 @@ If you are a backend developer, the closest thing you already know is a **reconc
 
 **Argo CD** is the most widely used GitOps tool for Kubernetes. It runs as a few pods in the namespace `argocd`, and three of them do the main work:
 
-- The **repo server** fetches the Git repository and **renders** it into plain Kubernetes YAML. If a folder holds a Helm chart, it runs Helm's rendering, exactly like `helm template` in Article 5.
+- The **repo server** fetches the Git repository and **renders** it into plain Kubernetes YAML. If a folder holds a Helm chart, it runs Helm's rendering, exactly like `helm template` in Article 7.
 - The **application controller** compares that rendered YAML with what is running in the cluster. Every difference makes the application **OutOfSync**, and with automatic sync turned on, the controller applies the difference.
 - The **server** offers a web interface and an API. In this project it is at `http://argocd.localhost:9080`, and it shows every application, every object and every difference.
 
@@ -94,7 +94,7 @@ The answer is one more Application, named **`root`**, that points at the folder 
 
 ```mermaid
 flowchart TB
-    tofu["OpenTofu<br/>(Article 4)"] -->|"creates once"| root["Application: root<br/>path: deploy/gitops/apps"]
+    tofu["OpenTofu<br/>(Article 6)"] -->|"creates once"| root["Application: root<br/>path: deploy/gitops/apps"]
     root --> w0["wave 0<br/>cert-manager"]
     root --> w1["wave 1<br/>cert-manager-issuers"]
     root --> w2["wave 2<br/>kube-prometheus-stack, loki, tempo"]
@@ -103,7 +103,7 @@ flowchart TB
     root --> w10["wave 10<br/>ingestion-api"]
 ```
 
-The only Application not stored in that folder is `root` itself. OpenTofu creates it during the bootstrap, as Article 4 showed. After that, adding a new part to the platform means adding one file to `deploy/gitops/apps` and pushing. Nothing else.
+The only Application not stored in that folder is `root` itself. OpenTofu creates it during the bootstrap, as Article 6 showed. After that, adding a new part to the platform means adding one file to `deploy/gitops/apps` and pushing. Nothing else.
 
 Here is the real state of all of them, from `kubectl get applications -n argocd`, with the wave and the Git commit each one has applied:
 
@@ -124,7 +124,7 @@ root                    <none>   Synced   Healthy   d59caa5300a0...
 ```
 
 - **SYNC** says whether the cluster matches Git. **HEALTH** says whether the objects work: pods running and ready, certificates issued, and so on. An application can be in sync and still unhealthy, for example while a pod is starting.
-- **REVISION** shows what was applied. For apps that read our repository, it is the Git commit. For a chart from a public repository, such as cert-manager, it is the chart's version. Apps that combine a public chart with our values file (the two-source pattern from Article 5) show no single revision here.
+- **REVISION** shows what was applied. For apps that read our repository, it is the Git commit. For a chart from a public repository, such as cert-manager, it is the chart's version. Apps that combine a public chart with our values file (the two-source pattern from Article 7) show no single revision here.
 
 ## Sync waves: installing in the right order
 
@@ -168,7 +168,7 @@ configs:
       return hs
 ```
 
-- **`server.insecure: true`** makes the Argo CD server speak plain HTTP. That is safe here because HTTPS ends at Traefik, the ingress controller, in front of it (Article 7).
+- **`server.insecure: true`** makes the Argo CD server speak plain HTTP. That is safe here because HTTPS ends at Traefik, the ingress controller, in front of it (Article 10).
 - **`timeout.reconciliation: 30s`** makes Argo CD check Git every 30 seconds instead of the default 3 minutes. On a laptop, a faster feedback loop is worth the few extra Git requests.
 - **`resource.customizations.health.argoproj.io_Application`** gives Argo CD a health check for objects of kind `Application`. The check is a short script in **Lua**, a small language Argo CD embeds for this purpose.
 - **`hs = {}`** creates the result, and **`hs.status = "Progressing"`** sets the default: an Application counts as still in progress until proven otherwise.
@@ -180,7 +180,7 @@ With this, `root` waits for each wave's Applications to be genuinely healthy bef
 
 ## From commit to running pod
 
-Now we can follow a release through the system. The release pipeline (Article 14) builds and signs an image, then commits one changed line to `values.yaml`, as Article 5 showed. From there:
+Now we can follow a release through the system. The release pipeline (Article 15) builds and signs an image, then commits one changed line to `values.yaml`, as Article 7 showed. From there:
 
 ```mermaid
 sequenceDiagram
@@ -212,7 +212,7 @@ Argo CD keeps a history of what it deployed. Here are the last entries for our s
 8 f0b47a90d230... 2026-12-11T12:59:00Z
 ```
 
-Each line is one deployment: a number, the Git commit, and the time. The last one, `f0b47a9`, is exactly the bot commit we read in Article 5.
+Each line is one deployment: a number, the Git commit, and the time. The last one, `f0b47a9`, is exactly the bot commit we read in Article 7.
 
 ## Not waiting 30 seconds
 
@@ -271,7 +271,7 @@ The lesson for daily work: in a GitOps cluster, **you change Git, not the cluste
 
 This is a real limit of GitOps worth understanding: Git describes **what** should run, but everything that description refers to, such as images and external secrets, must also exist wherever it is applied. The project weighed two fixes in ADR 0010: a single shared registry for all machines, or letting each machine rebuild any deployed image its own Harbor lacks. A shared registry was ruled out by the storage and transfer limits of a free GitHub plan, so `up.ps1` now checks the local Harbor for every tag Git deploys and rebuilds a missing one from its commit. It measured 80 seconds for the build, push, scan and signature.
 
-**A wave that took too long.** Article 4 told the story of a fresh cluster stuck half installed: on a 4-CPU machine, the monitoring stack of wave 2 took over 20 minutes to become healthy, Argo CD gave up on the root application, and it never retries a failed automatic sync of the same commit. The `retry` block in the root Application, with 12 attempts over about 30 minutes, is the GitOps side of that fix.
+**A wave that took too long.** Article 6 told the story of a fresh cluster stuck half installed: on a 4-CPU machine, the monitoring stack of wave 2 took over 20 minutes to become healthy, Argo CD gave up on the root application, and it never retries a failed automatic sync of the same commit. The `retry` block in the root Application, with 12 attempts over about 30 minutes, is the GitOps side of that fix.
 
 ## Try it yourself
 
@@ -331,4 +331,4 @@ kubectl -n guestbook get deployment guestbook-ui
 
 ## Next
 
-Part 2 of the series is complete: we can describe a cluster in Git and let it build itself. Part 3 adds the platform services that every serious system needs, starting with the one everything else depends on: HTTPS. In the next article we run our own certificate authority, let cert-manager issue certificates automatically, and make the laptop trust them.
+Part 2 of the series is complete: we can describe a cluster in Git and let it build itself. Part 3 adds the platform services that every serious system needs. They all start with one question: how does a name like `harbor.localhost` reach the right program, from the laptop, from the cluster's machines and from inside a pod, without exposing anything to the network? The next article answers it, and the one after it adds HTTPS with our own certificate authority.

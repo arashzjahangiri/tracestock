@@ -85,42 +85,41 @@ Here is every tool the series uses, with the question it answers. A familiar com
 
 ## How the series is organised
 
-The series has eighteen articles in six parts. Each article builds on the previous ones, so reading them in order works best.
+The series has eighteen articles in five parts. Each article builds on the previous ones, so reading them in order works best.
 
 **Part 1: Foundations**
 
 1. Containers and Images, Explained for Backend Developers
 2. Kubernetes from Zero: Pods, Deployments, Services and Ingress
-3. A Real Kubernetes Cluster on Your Laptop with k3d
+3. One Toolbox for Every Machine: Pinned CLIs in a Docker Image
+4. A Real Kubernetes Cluster on Your Laptop with k3d
 
 **Part 2: Infrastructure as code and GitOps**
 
-4. Infrastructure as Code with OpenTofu: Your First Module
-5. Helm Charts Demystified: Templates, Values and Helpers
-6. GitOps with Argo CD: Let Git Run Your Cluster
+5. Secrets That Travel Safely: SOPS and age
+6. Infrastructure as Code with OpenTofu: Your First Module
+7. Helm Charts Demystified: Templates, Values and Helpers
+8. GitOps with Argo CD: Let Git Run Your Cluster
 
 **Part 3: Platform services**
 
-7. HTTPS on Localhost: Running Your Own Certificate Authority
-8. Observability 101: Metrics, Logs and Traces with OpenTelemetry
-9. Your Own Container Registry: Harbor, Scanning and SBOMs
+9. Networking Without Exposure: Loopback, Ingress and DNS Tricks
+10. HTTPS on Localhost: Running Your Own Certificate Authority
+11. Observability 101: Metrics, Logs and Traces with OpenTelemetry
+12. Your Own Container Registry: Harbor, Scanning and SBOMs
 
-**Part 4: Secrets, tools and networking**
-
-10. Secrets That Travel Safely: SOPS and age
-11. One Toolbox for Every Machine: Pinned CLIs in a Docker Image
-12. Networking Without Exposure: Loopback, Ingress and DNS Tricks
-
-**Part 5: CI/CD and supply-chain security**
+**Part 4: CI/CD and supply-chain security**
 
 13. CI Runners Inside Kubernetes: Actions Runner Controller and GitHub Apps
-14. A Signed Release Pipeline: Build Without Docker, Sign with Cosign, Deploy Through Git
-15. Supply-Chain Security: Vulnerability Scans, Base Images and Privileged Containers
+14. Your First Service on the Platform: .NET, Health Probes and Hardened Pods
+15. A Signed Release Pipeline: Build Without Docker, Sign with Cosign, Deploy Through Git
+16. Supply-Chain Security: Vulnerability Scans, Base Images and Privileged Containers
 
-**Part 6: Putting it together**
+**Part 5: Putting it together**
 
-16. Your First Service on the Platform: .NET, Health Probes and Hardened Pods
 17. End to End: A One-Command Demo and the Lessons Learned
+
+Each article needs only the ones before it. The toolbox comes before the cluster because every command runs in it; secrets come before OpenTofu because OpenTofu reads them; and the service comes right before the pipeline that builds it.
 
 ## How each article works
 
@@ -140,7 +139,7 @@ Every article follows the same structure, so you always know where to look:
 - **A GitHub account.** The build pipeline runs on GitHub Actions.
 - **About 30 GB of free disk space** for images and caches.
 
-Every other tool, from Kubernetes to OpenTofu, runs inside a container, so you install nothing else. Article 11 explains how that works.
+Every other tool, from Kubernetes to OpenTofu, runs inside a container, so you install nothing else. Article 3 explains how that works.
 
 ## A note on the design decisions
 
