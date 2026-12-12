@@ -103,6 +103,11 @@ resource "harbor_robot_account" "ci" {
       action   = "pull"
       resource = "repository"
     }
+    # Lets the release ask for a scan when scan-on-push was lost (Trivy busy at push time).
+    access {
+      action   = "create"
+      resource = "scan"
+    }
   }
 }
 

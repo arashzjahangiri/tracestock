@@ -46,8 +46,8 @@ runs:
         ip=$(getent hosts "$host" | awk '{print $1; exit}')
         [[ -n "$ip" ]] || { echo "Cannot resolve $host"; exit 1; }
         for i in $(seq 1 90); do
-          if json=$(curl -fsS --cacert "$SSL_CERT_FILE" --resolve "$host:$port:$ip" "$url"); then
-            status=$(jq -r '[.scan_overview[]?.scan_status][0] // "Pending"' <<< "$json")
+          if json=$(curl -fsS --max-time 30 --cacert "$SSL_CERT_FILE" --resolve "$host:$port:$ip" "$url"); then
+            status=$(jq -r '[.scan_overview[]?.scan_status][0] // "None"' <<< "$json")
           else
             status=Unreachable
           fi
@@ -56,6 +56,13 @@ runs:
             Success) exit 0 ;;
             Error|Stopped) echo "Harbor scan ended with $status"; exit 1 ;;
           esac
+          # No scan at all after a minute: Harbor dropped scan-on-push (Trivy did not answer at
+          # push time, as on a busy slow disk). Ask for one; Harbor answers 202 when it starts.
+          if [[ "$status" == None && "$i" == 6 ]]; then
+            echo "No scan was started; requesting one"
+            curl -fsS --max-time 30 --cacert "$SSL_CERT_FILE" --resolve "$host:$port:$ip" \
+              -u "$HARBOR_USERNAME:$HARBOR_PASSWORD" -X POST "${url%%\?*}/scan" || echo "Scan request failed"
+          fi
           sleep 10
         done
         echo "Scan not done after 15 minutes"; exit 1
