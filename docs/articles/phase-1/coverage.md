@@ -10,9 +10,9 @@ Sources: [learning guide](../../learning/phase-1.md) ("What went wrong" sections
 |---|---|---|---|---|
 | 1 | Registry push rejected: certificate signed by an unknown authority | Trust the root CA | 1 → 10 | ✅ teased in 1 |
 | 2 | Same base-image tag, different content | Pin by digest; weekly rebuild | 1 | ✅ |
-| 3 | Host installs blocked by antivirus; versions drifted between machines | Toolbox image with pinned, checksummed CLIs (ADR 0005) | 3 | ⬜ |
-| 4 | Toolbox build failed on flaky GitHub downloads (`curl` exit 6) | Run again; the build cache keeps finished layers | 3 | ⬜ |
-| 5 | Linux: toolbox files owned by root; Docker socket access | Run as the host user, add the socket's group, host network | 3 | ⬜ |
+| 3 | Host installs blocked by antivirus; versions drifted between machines | Toolbox image with pinned, checksummed CLIs (ADR 0005) | 3 | ✅ |
+| 4 | Toolbox build failed on flaky GitHub downloads (`curl` exit 6) | Run again; the build cache keeps finished layers | 3 | ✅ |
+| 5 | Linux: toolbox files owned by root; Docker socket access | Run as the host user, add the socket's group, host network | 3 | ✅ |
 | 6 | Cluster did not return after a reboot: another container took the server's fixed IP | Auto-restart off; `up.ps1` starts the server first | 4 | ✅ |
 | 7 | k3s shut down after a Docker restart (network policy controller) | `--disable-network-policy` | 4 | ✅ |
 | 8 | `k3d cluster start` waited forever | `--timeout` on every call, a limit on every wait | 4 | ✅ |
