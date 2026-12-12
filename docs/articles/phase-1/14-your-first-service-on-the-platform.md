@@ -188,7 +188,7 @@ flowchart LR
 
 The chart sets no timings, so Kubernetes uses its defaults: a probe every 10 seconds, a timeout of 1 second, and three failures in a row before acting.
 
-**There is no startup probe**, and that is a choice, not an oversight. This service opens its port within seconds. In Article 2 we watched a new pod fail exactly one readiness check, with `connection refused`, before it became ready. With the defaults, the liveness probe would need three failures, about 30 seconds, before it restarted the container, so a normal start is never at risk. A service that loads a large model or warms a cache for minutes would need a startup probe, or its liveness probe would kill it in the middle of starting.
+**There is no startup probe**, and that is a choice, not an oversight. This service opens its port within seconds. In Article 2 we watched a new pod fail exactly one readiness check, with `connection refused`, before it became ready. With the defaults, the liveness probe would need three failures, about 30 seconds, before it restarted the container, so a normal start is not at risk. The exception is a machine under heavy load: on the slow-disk laptop, while tests and a build ran, a node briefly stopped answering and this pod was restarted a few times before it settled. Articles 11 and 12 tell how Grafana and Harbor's database needed more patient probes for the same reason. A service that loads a large model or warms a cache for minutes would need a startup probe, or its liveness probe would kill it in the middle of starting.
 
 The defaults are not sacred, though. Article 12 showed a 1-second timeout killing Harbor's healthy database on a slow disk. Our endpoints do no I/O, so 1 second is generous for them; a check that reads from a disk or a network needs more room.
 
@@ -322,7 +322,7 @@ You need the .NET 10 SDK for the first part. Run the service on your own machine
 dotnet run --project src/Ingestion.Api --urls http://127.0.0.1:5089
 ```
 
-The log ends with `Now listening on: http://127.0.0.1:5089` and `Hosting environment: Production`. In a second terminal:
+The log shows `Now listening on: http://127.0.0.1:5089` and `Hosting environment: Production`. The first start also builds the project, so it can take a minute or two. In a second terminal:
 
 ```bash
 curl -i http://127.0.0.1:5089/health
@@ -342,9 +342,9 @@ Healthy
 {"message":"Hello from TraceStock ingestion","version":"local","traceId":"9b3fcbf7966768c7538077219e39b004"}
 ```
 
-- The health calls return status 200 and one word. ASP.NET also marks the answer as not cacheable, so a health result is never served from a cache.
+- The health calls return status 200 and one word. The word has no newline after it, so in your terminal the next `Healthy` or your prompt continues on the same line. ASP.NET also marks the answer as not cacheable, so a health result is never served from a cache.
 - `/hello` returns the version `local`, from `appsettings.json`, and a new trace ID on every call. No Collector is configured, so nothing is exported, and the service does not complain.
-- Stop the service, then start it again with `Build__Version=test-1` set in the environment. `/hello` now reports `test-1`: the same mechanism the chart uses.
+- Stop the service, then start it again with `Build__Version=test-1` set in the environment. `/hello` now reports `test-1`: the same mechanism the chart uses. In bash: `Build__Version=test-1 dotnet run --project src/Ingestion.Api --urls http://127.0.0.1:5089`. In PowerShell: `$env:Build__Version = 'test-1'` before `dotnet run`, and `Remove-Item Env:Build__Version` afterwards.
 
 Run the tests:
 
@@ -355,8 +355,10 @@ dotnet test --solution TraceStock.slnx
 See the hardened settings exactly as the cluster receives them, without a cluster:
 
 ```bash
-helm template ingestion-api deploy/helm/ingestion-api | grep -B2 -A6 securityContext
+helm template ingestion-api deploy/helm/ingestion-api | grep -B2 -A8 securityContext
 ```
+
+This uses `helm` on your machine. Without it, run the same render with the toolbox in PowerShell: `. deploy/k3d/common.ps1`, then `Invoke-Tool helm @('template', 'ingestion-api', '/work/deploy/helm/ingestion-api') | Select-String -Context 2,8 securityContext`. `Select-String` is PowerShell's `grep`.
 
 If the platform is running, check the real pod with the toolbox (Article 3):
 

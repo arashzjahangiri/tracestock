@@ -470,6 +470,8 @@ Copy the `traceId` from the answer. Then get Grafana's password:
 pwsh deploy/k3d/credentials.ps1 grafana
 ```
 
+It reads the password from OpenTofu in the toolbox, so on a slow disk it can take a minute.
+
 Ask Tempo for the trace through Grafana, the same way the project's demo script `deploy/k3d/demo.ps1` checks it (replace the two placeholders):
 
 ```bash
@@ -479,15 +481,18 @@ curl -s --resolve grafana.localhost:9443:127.0.0.1 -u admin:<password> \
 
 - **`--resolve`** sends the name to 127.0.0.1, where the cluster's HTTPS port listens. On Windows, add `--ssl-no-revoke` (Article 10).
 - **`/api/datasources/proxy/uid/tempo`** asks Grafana to forward the request to the data source with uid `tempo`, using Grafana's login.
-- The answer is the trace as JSON, with your `GET /hello` span inside. If it is not found yet, wait a few seconds: spans are sent in batches.
+- The answer is the trace as JSON, with your `GET /hello` span inside. If it is only `{"trace":{},"metrics":{}}`, the spans have not arrived yet: they are sent in batches, so wait a few seconds and ask again.
+- Inside the JSON, `traceId` looks different from the ID you pasted, for example `PwdzH6lnwds3qnGAeJanjQ==`. It is the same 16 bytes, written in base64 instead of hex.
 
 Then do the same in the web page: in **Explore**, paste the trace ID into **Tempo**; run `{service_name="ingestion-api"}` in **Loki** (and once with an empty query, to see "No data" for yourself); look for `http_server` names in the **Prometheus** Metrics browser.
 
-Finally, check that the probes no longer flood the logs. On a pod that started more than ten minutes ago, this should print nothing, although the probes ran about 120 times in that window:
+Finally, check that the probes no longer flood the logs. Look at the last ten minutes of a pod that started earlier than that; the probes ran about 120 times in that window:
 
 ```bash
 kubectl -n tracestock logs deploy/ingestion-api --since=10m
 ```
+
+You see no request lines from the probes. You do see a few lines like `info: Polly[3] Execution attempt ... Result: '200'`, about one a minute. They come from the service's own exports to the Collector: the shared service defaults add a retry handler (the Polly library) to every HTTP client, the exporter's client included, and it logs each attempt at `Information`. Adding `"Polly": "Warning"` to `appsettings.json` would hide them the same way.
 
 ## Summary
 

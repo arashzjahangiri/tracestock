@@ -370,7 +370,8 @@ Invoke-Tool kubectl @('get', 'autoscalingrunnersets,ephemeralrunners,pods', '-n'
 ```
 
 - In `arc-systems` you see the controller pod and one listener pod for `tracestock-k3d`.
-- In `arc-runners` you see the `AutoscalingRunnerSet` named `tracestock-k3d` and, while nothing is queued, no runners and no pods.
+- In `arc-runners` you see the `AutoscalingRunnerSet` named `tracestock-k3d`, with minimum 0 and maximum 2, and, while nothing is queued, no `EphemeralRunner` and no runner pod. The one pod you do see, `buildkitd-...`, is the rootless image builder from ADR 0011 (Article 15); it lives in the same namespace but is not a runner.
+- On Linux, run these PowerShell lines inside `pwsh`. Each `Invoke-Tool` starts a toolbox container, so on a slow disk each command can take half a minute.
 
 Check which keys the App's Secret holds, without printing the key itself:
 
@@ -404,7 +405,7 @@ jobs:
             --resolve "harbor.localhost:9443:$ip" https://harbor.localhost:9443/v2/
 ```
 
-Start it with `gh workflow run arc-smoke.yml`, and repeat the `arc-runners` command above while it runs: a runner pod appears and then disappears. The log shows the pod's name as the host name, and `HTTP 401` from Harbor, which asked for a login and so was reached. Article 9 explains the `--resolve` trick.
+Start it with `gh workflow run arc-smoke.yml`, and repeat the `arc-runners` command above while it runs: a runner pod appears and then disappears. The log shows the pod's name as the host name, and `HTTP 401` from Harbor, which asked for a login and so was reached. Article 9 explains the `--resolve` trick. When you are done, delete `.github/workflows/arc-smoke.yml` and push again, so the test does not stay in your repository.
 
 ## Summary
 

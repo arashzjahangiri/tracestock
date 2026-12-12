@@ -279,11 +279,12 @@ With the platform running (`pwsh deploy/k3d/up.ps1`), read the scan summary of t
 tag=$(sed -n 's/^  tag: //p' deploy/helm/ingestion-api/values.yaml)
 curl -s --cacert ~/.tracestock/tracestock-root-ca.crt \
   --resolve harbor.localhost:9443:127.0.0.1 \
-  "https://harbor.localhost:9443/api/v2.0/projects/tracestock/repositories/ingestion-api/artifacts/$tag?with_scan_overview=true&with_accessory=true"
+  "https://harbor.localhost:9443/api/v2.0/projects/tracestock/repositories/ingestion-api/artifacts/$tag?with_scan_overview=true&with_accessory=true" | jq
 ```
 
-- `sed` reads the deployed tag; `--resolve` and `--cacert` reach Harbor on loopback and trust the root CA (Articles 9 and 10).
-- In the JSON, look at `scan_overview`: `scan_status`, `severity` (the highest one found) and `summary.total`. Under `accessories`, look for an entry of type `signature.cosign`. These are the same fields `deploy/k3d/demo.ps1` prints.
+- `sed` reads the deployed tag; `--resolve` and `--cacert` reach Harbor on loopback and trust the root CA (Articles 9 and 10). `jq` spreads the one-line answer over many lines; install it with `sudo apt install jq` if you do not have it.
+- In the JSON, `scan_overview` has one entry, named after the report format (`application/vnd.security.vulnerability.report; version=1.1`). Inside it, look at `scan_status`, `severity` (the highest one found) and `summary.total`. Under `accessories`, look for an entry of type `signature.cosign`. These are the same fields `deploy/k3d/demo.ps1` prints.
+- Your numbers will differ from the ones in this article, and may include a `High`: the daily re-scan adds advisories published since the build. The image is still served, because the project blocks only `Critical`.
 
 Then verify the signature yourself, with the toolbox's cosign and the public key from Git:
 
@@ -296,17 +297,17 @@ Invoke-Tool cosign @('verify', '--key', '/work/deploy/cosign/cosign.pub', '--ins
 ```
 
 - `/work` is the repository inside the toolbox container, `/tb/.tracestock` your local key folder (Article 3).
-- cosign resolves the tag to its digest and prints the verified signature. Point `--key` at a different public key and watch it fail.
+- cosign resolves the tag to its digest and prints the verified signature. The red `WARNING` about skipping the transparency log is expected (Article 15). Point `--key` at a different public key and watch it fail.
 
-Finally, look at a runner pod while a release runs (`gh workflow run release.yml` starts one), and confirm it has one container and no privileged setting:
+Finally, look at a runner pod while a release runs, and confirm it has one container and no privileged setting. `gh workflow run release.yml` starts a release; it ends with a bot commit on `main`, so run `git pull --rebase` afterwards (Article 15).
 
 ```powershell
 . deploy/k3d/common.ps1
 Invoke-Tool kubectl @('-n', 'arc-runners', 'get', 'pods', '-o',
-    'jsonpath={range .items[*]}{.metadata.name}{": "}{.spec.containers[*].name}{"\n"}{end}')
+    'jsonpath={range .items[*]}{.metadata.name}{": "}{.spec.containers[*].name}{" privileged="}{.spec.containers[*].securityContext.privileged}{"\n"}{end}')
 ```
 
-The output lists only `runner` for each pod. Before ADR 0009, it also listed the Docker-in-Docker sidecar.
+Each runner pod lists only `runner`, with nothing after `privileged=`. Runner pods exist only while a job runs (`minRunners: 0`), so outside a release you see none. You also see `buildkitd`, the rootless BuildKit service from ADR 0011, which lives in the same namespace and runs as a normal user, not privileged. Before ADR 0009, each runner pod also listed the Docker-in-Docker sidecar.
 
 ## Summary
 

@@ -346,16 +346,16 @@ git pull --rebase
 git log --oneline --author='github-actions' -4
 ```
 
-On the reference project:
+On the reference project, after run 11:
 
 ```text
+c6f9544 Deploy ingestion-api sha-eca22aa-r11
 f0b47a9 Deploy ingestion-api sha-19a47b2-r9
 3a26f76 Deploy ingestion-api sha-75ba3be-r8
 e59209b Deploy ingestion-api sha-fe938e6-r5
-fe938e6 Deploy ingestion-api sha-c2a72a5-r4
 ```
 
-Each tag names the commit built and the run that built it. Runs 6 and 7 are missing: they are the two failures above.
+Each tag names the commit built and the run that built it. The missing runs are the failures told above: 6 and 7 failed while signing, and 10 was cancelled while it waited for a scan that never started.
 
 Then verify the deployed image's signature yourself, with the public key:
 
@@ -368,10 +368,12 @@ Invoke-Tool cosign @('verify', '--key', '/work/deploy/cosign/cosign.pub', '--ins
 
 - **`$tag`** is read from the chart's values file.
 - **`/work/deploy/cosign/cosign.pub`** is the committed public key, seen from inside the toolbox.
-- **`SSL_CERT_FILE`** points at our CA in `~/.tracestock`. On Linux, `trust.ps1`, which `up.ps1` runs, writes it there (Article 10); on Windows, export it there with the `sops decrypt` command from `docs/new-machine.md`.
+- **`SSL_CERT_FILE`** points at our CA in `~/.tracestock`. On Linux, `trust.ps1`, which `up.ps1` runs, writes it there (Article 10). On Windows, run the `sops decrypt` command from `docs/new-machine.md`, but end it with `Set-Content -NoNewline (Join-Path $HOME '.tracestock/tracestock-root-ca.crt')`, so the file lands in `~/.tracestock` instead of the temp folder.
 - cosign looks up the tag's digest and checks the signature of that digest. If the check fails, it exits with an error and `Invoke-Tool` stops.
 
-To see a failure, generate a throwaway pair into `~/.tracestock` as above and verify with that `cosign.pub`: the signature exists, but not from that key.
+Success prints a `WARNING` that skipping the transparency log is insecure, then `The signatures were verified against the specified public key` and one line of JSON with the image's `docker-manifest-digest`. PowerShell shows the warning in red because cosign writes it to stderr; it is expected, since we chose not to use the public log. On a slow disk the call takes up to a minute, because the toolbox container starts first.
+
+To see a failure, set `$env:COSIGN_PASSWORD` and generate a throwaway pair as in "The key pair" above, but with `--output-key-prefix /tb/.tracestock/throwaway`. Run the same verify with `--key /tb/.tracestock/throwaway.pub`. It exits with `no matching attestations ... Found: 0, Expected 1`: the signature exists, but not from that key. Then delete `throwaway.key` and `throwaway.pub` from `~/.tracestock`.
 
 ## Summary
 

@@ -339,7 +339,9 @@ Here is the path of one image, from the push in the release job to a running pod
 
 ## Try it yourself
 
-With the cluster running (`pwsh deploy/k3d/up.ps1`), print Harbor's address and admin login:
+The commands below are PowerShell. On Linux, start it first with `pwsh`, then paste them.
+
+With the cluster running (`pwsh deploy/k3d/up.ps1`), print Harbor's address and admin login. It reads the password from OpenTofu in the toolbox, so on a slow disk it can take a few minutes:
 
 ```powershell
 pwsh deploy/k3d/credentials.ps1 harbor
@@ -358,7 +360,7 @@ $second = Invoke-Tool helm $render
 (Compare-Object $first $second).Count
 ```
 
-- The last line prints `0`: nothing random is left in the render.
+- The last line prints `0`: nothing random is left in the render. If helm reports that `https://helm.goharbor.io` cannot be reached, it was a network hiccup: run it again.
 - Remove `'-f', 'deploy/gitops/platform/harbor/harbor.yaml'` from `$render` and run it again. Now the count is not zero, and `Compare-Object $first $second` shows the generated secrets and checksums.
 
 Ask Harbor's API for the scan result of the deployed image, the same call the demo script makes. Replace `<tag>` with the tag in `deploy/helm/ingestion-api/values.yaml`:
@@ -370,7 +372,7 @@ curl -s -k --resolve harbor.localhost:9443:127.0.0.1 -u "admin:$password" `
 ```
 
 - `--resolve` pins `harbor.localhost` to the laptop's loopback, and `-k` skips the certificate check for this read-only call, because certificate trust differs per operating system until Article 10's setup is done.
-- In the JSON answer, `scan_overview` holds the scan status and the highest severity, and `accessories` lists the signature and the SBOM.
+- In the JSON answer, `scan_overview` has one entry, named after the report format (`application/vnd.security.vulnerability.report; version=1.1`); inside it are the scan status and the highest severity. `accessories` lists the signature and the SBOM.
 
 ## Summary
 

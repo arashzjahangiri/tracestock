@@ -1,6 +1,6 @@
 # Run TraceStock on a new machine
 
-Everything except Docker, PowerShell 7 and git comes from the repo: the CLIs run in the toolbox image ([ADR 0005](adr/0005-toolbox-and-sops.md)), and the secrets are in `secrets/`. Run one cluster at a time across your machines: every cluster registers the same CI runner set `tracestock-k3d`.
+Everything except Docker, PowerShell 7, git and the GitHub CLI (`gh`, used to start and watch releases) comes from the repo: the CLIs run in the toolbox image ([ADR 0005](adr/0005-toolbox-and-sops.md)), and the secrets are in `secrets/`. Run one cluster at a time across your machines: every cluster registers the same CI runner set `tracestock-k3d`.
 
 ## 1. Install the basics
 

@@ -8,7 +8,7 @@ Sixteen articles built the platform one part at a time. A platform is only usefu
 
 ## A clean-machine checklist
 
-The project's guide for this is `docs/new-machine.md`, and everything below comes from it. The idea from Article 3 holds: a machine needs only **Docker, PowerShell 7 and git**, because every other tool runs in the toolbox image.
+The project's guide for this is `docs/new-machine.md`, and everything below comes from it. The idea from Article 3 holds: a machine needs only **Docker, PowerShell 7, git and the GitHub CLI (`gh`)**, because every other tool runs in the toolbox image. `gh` is needed only to start and watch releases from the terminal, as `demo.ps1` does.
 
 ### 1. Install the three basics
 
@@ -220,7 +220,7 @@ curl -s --resolve ingestion.localhost:9080:127.0.0.1 http://ingestion.localhost:
 
 - **`git pull`** fetches the bot's deploy commit. Without it, your next push is rejected (Article 15).
 - **The Harbor call** needs no password, because the `tracestock` project allows anonymous pulls; `images.ps1` makes the same call. In the answer, `accessories` lists `signature.cosign` and `sbom.harbor`.
-- **`sync.ps1`** (Article 8) asks Argo CD to read Git now instead of within 30 seconds, then waits until every application has reconciled the commit. Argo CD changes one field, the image tag; Kubernetes starts the new pod, Harbor checks the signature before the node gets the image, the readiness probe passes and the old pod stops. The notes measured about 12 seconds for this rollout.
+- **`sync.ps1`** (Article 8) asks Argo CD to read Git now instead of within 30 seconds, then waits until every application has reconciled the commit. On a slow disk the wait can take a few minutes, and a line such as `Unable to connect to the server ... Client.Timeout exceeded` may appear: that is one poll that timed out and is retried, not a failure. The run ends with `All 12 apps are Synced and Healthy`. Argo CD changes one field, the image tag; Kubernetes starts the new pod, Harbor checks the signature before the node gets the image, the readiness probe passes and the old pod stops. The notes measured about 12 seconds for this rollout.
 - **`/hello`** answers with your new message, a `version` equal to the new tag and a `traceId`. Paste the ID into Grafana, Explore, Tempo to see the request; "Logs for this trace" shows its lines in Loki (Article 11).
 
 ### The same loop, checked by one script
@@ -348,7 +348,7 @@ pwsh deploy/k3d/demo.ps1
 git pull
 ```
 
-- `up.ps1` on a running cluster ends within seconds with `All ... apps are Synced and Healthy` and `Done in`.
+- `up.ps1` on a running cluster prints `All N apps are Synced and Healthy` twice, first for the platform and then with the service, and ends with `Done in`. It takes seconds on a fast disk and a few minutes on a slow one.
 - `curl` shows the version running now; `demo.ps1` ends with the old and new version. Call `/hello` again to see the new one.
 
 To prove the platform rebuilds from Git alone, recreate the cluster. This deletes everything stored in it, including Harbor's images:
@@ -361,7 +361,7 @@ The notes measured 5 to 7 minutes with warm caches, before `images.ps1` existed;
 
 ## Summary
 
-- A clean machine needs **Docker, PowerShell 7, git and a git identity**, plus one inotify setting on Linux. Everything else comes from the repository.
+- A clean machine needs **Docker, PowerShell 7, git, the GitHub CLI and a git identity**, plus one inotify setting on Linux. Everything else comes from the repository.
 - The **age key** comes from the private repository, and `up.ps1` copies it to `~/.tracestock`. Your own copy of the platform needs its own keys, created once.
 - **`up.ps1`** ties the series together: toolbox, k3d, SOPS, OpenTofu, Argo CD's waves, cert-manager and trust, Harbor's second stage, `images.ps1` and the runners. It does only the missing work.
 - One **push** runs the release in the cluster: test, build, push, scan, sign, deploy commit. **Argo CD** rolls it out, and **`/hello`** names the new build and its trace.
