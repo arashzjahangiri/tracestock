@@ -291,7 +291,7 @@ The rule we took from it applies to every chart you write or use: **rendering mu
 
 ## Try it yourself
 
-Helm can create a starter chart for you, which is a good way to see a larger set of features:
+Helm can create a starter chart for you, which is a good way to see a larger set of features. No cluster is needed. Run the commands in the toolbox shell from Article 4, unless you have installed `helm` yourself:
 
 ```bash
 helm create mychart
@@ -303,7 +303,7 @@ helm lint mychart
 - **`helm create mychart`** writes a complete example chart, with a Deployment, Service, Ingress, helpers and comments, into the folder `mychart`.
 - **`helm template demo mychart`** renders it with the default values. Read the output next to the templates to see where each line comes from.
 - **`--set replicaCount=2`** overrides one value. The starter chart calls it `replicaCount`; open `mychart/values.yaml` to see the names.
-- **`helm lint`** checks the chart.
+- **`helm lint`** checks the chart. It ends with `1 chart(s) linted, 0 chart(s) failed`; the `[INFO] Chart.yaml: icon is recommended` line above it is advice, not an error.
 
 A good exercise is to delete most of the starter chart until it looks like ours: three templates and one helper file. You will understand every remaining line.
 

@@ -389,6 +389,33 @@ printf 'fs.inotify.max_user_instances=512\nfs.inotify.max_user_watches=524288\n'
 sudo sysctl --system
 ```
 
+The commands below use `k3d` and `kubectl`, and Articles 6 to 8 add `tofu` and `helm`. You do not need to install any of them: the toolbox from Article 3 has them all. Its image is built the first time a project script loads `common.ps1`, and `docker images tracestock-toolbox` shows its tag. Open a shell inside it, in an empty folder of your own. On Linux:
+
+```bash
+mkdir -p ~/.kube
+docker run --rm -it --network host -u "$(id -u):$(id -g)" \
+    --group-add "$(stat -c %g /var/run/docker.sock)" \
+    -v /var/run/docker.sock:/var/run/docker.sock \
+    -v "$PWD:/work" -w /work -v "$HOME/.kube:/tb/.kube" \
+    tracestock-toolbox:<tag> bash
+```
+
+These are the Linux options of `Invoke-Tool` from Article 3, with your current folder at `/work` instead of the repository. `mkdir -p ~/.kube` comes first because Docker creates a missing folder as root, and k3d could then not write your kubeconfig into it.
+
+On Windows, in PowerShell, leave out the Linux-only options:
+
+```powershell
+docker run --rm -it -v /var/run/docker.sock:/var/run/docker.sock `
+    -v "${PWD}:/work" -w /work -v "$HOME/.kube:/tb/.kube" `
+    tracestock-toolbox:<tag> bash
+```
+
+Without `--network host`, the address `127.0.0.1` inside the container is the container itself, not the laptop. So on Windows, after creating the cluster below, point the kubeconfig at the laptop the way `common.ps1` does:
+
+```bash
+sed -i 's#https://127.0.0.1:6551#https://host.docker.internal:6551#' ~/.kube/config
+```
+
 This small configuration gives you a two-node cluster with loopback-only ports and a pinned version. Save it as `my-cluster.yaml`:
 
 ```yaml
@@ -401,25 +428,44 @@ agents: 1
 image: rancher/k3s:v1.35.5-k3s1
 kubeAPI:
   hostIP: "127.0.0.1"
-  hostPort: "6550"
+  hostPort: "6551"
 ports:
   - port: 127.0.0.1:8080:80
     nodeFilters:
       - loadbalancer
+options:
+  k3s:
+    extraArgs:
+      - arg: --tls-san=host.docker.internal
+        nodeFilters:
+          - server:*
 ```
 
-Then create it, look at it, and remove it:
+Then create it and look at it, in the toolbox shell:
 
 ```bash
 k3d cluster create --config my-cluster.yaml --timeout 180s
 kubectl get nodes
+```
+
+In a second terminal on the laptop (the toolbox has no `docker` command), see what the cluster is made of:
+
+```bash
 docker ps --filter name=k3d-lab
+```
+
+Keep the cluster if you continue with Articles 6 and 8; they use it. When you are done, remove it in the toolbox shell:
+
+```bash
 k3d cluster delete lab
 ```
 
+- `hostPort: "6551"` keeps the lab away from the project's own cluster, which already uses 6550. Two clusters cannot share a port.
 - The `ports` entry maps laptop port 8080 to port 80 inside the cluster, where k3s's Traefik listens by default. An Ingress like the one in Article 2 then answers on `http://<name>.localhost:8080`.
-- `--timeout 180s` follows the lesson above.
+- `--tls-san=host.docker.internal` adds that name to the API server's certificate, so the Windows address above passes the TLS check. The project's `cluster.yaml` has the same line.
+- `--timeout 180s` follows the lesson above. On the project's machine with a slow disk, creating the lab took about 75 seconds.
 - `docker ps --filter name=k3d-lab` shows that your cluster is just containers.
+- If `k3d cluster list` still shows `lab` after the delete, run the delete again. On a slow disk, a node can stop too late for the first attempt, and the second one removes what is left.
 
 ## Summary
 

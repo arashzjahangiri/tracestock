@@ -325,7 +325,7 @@ resource "harbor_robot_account" "ci" {
 
 ## Try it yourself
 
-With the k3d cluster from Article 4 running, create a folder with one file, `main.tf`:
+You need the `lab` cluster from Article 4. If you removed it, create it again with the same `my-cluster.yaml`. Run the commands below in the toolbox shell from Article 4, unless you have installed `tofu` and `kubectl` yourself. Create a folder with one file, `main.tf`:
 
 ```hcl
 terraform {
@@ -378,6 +378,7 @@ kubectl get secret demo-login -n tofu-demo
 tofu destroy
 ```
 
+- `tofu init` downloads the two providers. On a slow connection or disk this takes a minute or two; the project's machine needed almost three for the whole exercise.
 - The first `apply` shows a plan with three resources to add, and creates them after you type `yes`.
 - The second `apply` reports `No changes`: everything already matches. That is idempotency, the whole point of infrastructure as code.
 - `kubectl get secret` shows the secret OpenTofu created.

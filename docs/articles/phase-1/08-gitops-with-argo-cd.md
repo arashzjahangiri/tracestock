@@ -275,7 +275,7 @@ This is a real limit of GitOps worth understanding: Git describes **what** shoul
 
 ## Try it yourself
 
-On any cluster, you can install Argo CD and point it at a public example repository maintained by the Argo project:
+On the `lab` cluster from Article 4, you can install Argo CD and point it at a public example repository maintained by the Argo project. Use the lab, never the project's own cluster: that one already runs Argo CD, and these commands would overwrite its installation with a different version. Run them in the toolbox shell from Article 4, unless you have installed `kubectl` yourself; check first that `kubectl config current-context` prints `k3d-lab`.
 
 ```bash
 kubectl create namespace argocd
@@ -316,8 +316,9 @@ kubectl -n guestbook get deployment guestbook-ui
 ```
 
 - The first commands install Argo CD from its official manifests and wait for its server. The Argo CD documentation asks for `--server-side`, because some of its type definitions are too large for a normal `kubectl apply`, and for `--force-conflicts`, so the install can take over fields another tool set earlier.
-- `kubectl apply -f guestbook.yaml` creates the Application. Within a minute, `get applications` shows it `Synced` and `Healthy`.
-- The `scale` command changes the cluster by hand. Run the last command a few times, and you will see the replicas return to the number in Git.
+- `kubectl apply -f guestbook.yaml` creates the Application. Within a minute or two, `get applications` shows it `Synced` and `Healthy`; until the image is pulled, the health is `Progressing`. On the project's machine with a slow disk, the Argo CD rollout took about six minutes and the guestbook about two.
+- The `scale` command changes the cluster by hand. Run the last command a few times: the first may still show `1/3`, and within seconds the replicas return to the number in Git, `1/1`.
+- Remove the lab with `k3d cluster delete lab` when you are done.
 
 ## Summary
 

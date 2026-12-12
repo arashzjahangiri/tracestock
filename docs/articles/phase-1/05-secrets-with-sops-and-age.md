@@ -371,7 +371,7 @@ docker run --rm @user -v "${demo}:/work" -w /work $ToolboxImage sh -c `
     'age-keygen -o key.txt && sops encrypt --age "$(age-keygen -y key.txt)" demo.yaml > demo.enc.yaml && cat demo.enc.yaml && SOPS_AGE_KEY_FILE=key.txt sops decrypt demo.enc.yaml'
 ```
 
-The output shows the key `password` in plain sight and its value as `ENC[AES256_GCM,...]`, then the original file again, decrypted with the throwaway key. Change one character inside the `data:` part of `demo.enc.yaml` and decrypt again: SOPS refuses. Delete the folder when you are done.
+The first line, `Public key: age1...`, comes from `age-keygen`. Then the output shows the key `password` in plain sight and its value as `ENC[AES256_GCM,...]`, then the original file again, decrypted with the throwaway key. Change one character inside the `data:` part of `demo.enc.yaml` and decrypt again: SOPS refuses with `cipher: message authentication failed`. Delete the folder when you are done.
 
 In the project, decrypt one value that is not secret at all: the CA's certificate, which is meant to be shared. This is the same command `trust.ps1` uses:
 
@@ -379,7 +379,7 @@ In the project, decrypt one value that is not secret at all: the CA's certificat
 Invoke-Tool sops @('decrypt', '--extract', '["root_ca"]["crt"]', '/work/secrets/platform.enc.yaml')
 ```
 
-It prints a block that starts with `-----BEGIN CERTIFICATE-----`. If it fails instead, the machine has no age key at `~/.tracestock/age.key`: run `pwsh deploy/k3d/up.ps1` once, or copy your key there.
+It prints a block that starts with `-----BEGIN CERTIFICATE-----`, after a few seconds while the toolbox container starts. If it fails instead, the machine has no age key at `~/.tracestock/age.key`: run `pwsh deploy/k3d/up.ps1` once, or copy your key there.
 
 ## Summary
 
