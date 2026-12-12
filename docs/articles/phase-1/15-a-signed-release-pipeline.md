@@ -144,8 +144,8 @@ host="${HARBOR_REGISTRY%%:*}"; port="${HARBOR_REGISTRY##*:}"
 ip=$(getent hosts "$host" | awk '{print $1; exit}')
 [[ -n "$ip" ]] || { echo "Cannot resolve $host"; exit 1; }
 for i in $(seq 1 90); do
-  if json=$(curl -fsS --cacert "$SSL_CERT_FILE" --resolve "$host:$port:$ip" "$url"); then
-    status=$(jq -r '[.scan_overview[]?.scan_status][0] // "Pending"' <<< "$json")
+  if json=$(curl -fsS --max-time 30 --cacert "$SSL_CERT_FILE" --resolve "$host:$port:$ip" "$url"); then
+    status=$(jq -r '[.scan_overview[]?.scan_status][0] // "None"' <<< "$json")
   else
     status=Unreachable
   fi
@@ -154,6 +154,13 @@ for i in $(seq 1 90); do
     Success) exit 0 ;;
     Error|Stopped) echo "Harbor scan ended with $status"; exit 1 ;;
   esac
+  # No scan at all after a minute: Harbor dropped scan-on-push (Trivy did not answer at
+  # push time, as on a busy slow disk). Ask for one; Harbor answers 202 when it starts.
+  if [[ "$status" == None && "$i" == 6 ]]; then
+    echo "No scan was started; requesting one"
+    curl -fsS --max-time 30 --cacert "$SSL_CERT_FILE" --resolve "$host:$port:$ip" \
+      -u "$HARBOR_USERNAME:$HARBOR_PASSWORD" -X POST "${url%%\?*}/scan" || echo "Scan request failed"
+  fi
   sleep 10
 done
 echo "Scan not done after 15 minutes"; exit 1
@@ -163,10 +170,13 @@ echo "Scan not done after 15 minutes"; exit 1
 - **`host=`** and **`port=`** split `harbor.localhost:9443` at the colon.
 - **`getent hosts "$host"`** asks the system's resolver, which in a pod is the cluster DNS. It answers with the address of Traefik, the cluster's ingress (Article 9).
 - **`seq 1 90`** with **`sleep 10`** polls for up to 15 minutes. The first scan on a fresh cluster also downloads the scanner's database, which takes minutes.
+- **`--max-time 30`** gives up on a call after 30 seconds, so a hung Harbor cannot stretch the 15 minutes.
 - **`--cacert "$SSL_CERT_FILE"`** trusts our CA. **`--resolve "$host:$port:$ip"`** tells curl which address to connect to for that name, while it still sends `harbor.localhost` for the certificate check and Traefik's routing.
 - **`else status=Unreachable`** makes a failed call visible in the log.
-- **`jq ... // "Pending"`** reads the first scan status, or `Pending` if there is none yet.
+- **`jq ... // "None"`** reads the first scan status, or `None` if Harbor has no scan for the image at all. A scan that has started reports `Pending` or `Running`.
 - **`case`**: `Success` ends the wait, `Error` or `Stopped` fails the job, anything else tries again.
+- **`"$status" == None && "$i" == 6`**: after a minute with no scan, the step asks for one with a `POST` to the image's `/scan` address, logged in as the CI robot. Harbor normally scans every push by itself, but it can drop that scan; "What went wrong" below tells when. The robot may do this because `deploy/tofu/harbor/main.tf` gives it `create` on `scan`, besides `push` and `pull` on `repository`.
+- **`${url%%\?*}`** cuts the address at the `?`, removing `with_scan_overview=true`.
 
 ### Signing and verifying
 
@@ -310,6 +320,8 @@ Scan not done after 15 minutes
 ```
 
 curl treats every name ending in `.localhost` as `127.0.0.1` without asking DNS. On the laptop that is right; in a pod, `127.0.0.1` is the pod itself. .NET and cosign had reached Harbor, because they ask DNS. The empty `Scan:` also hid the failure: curl was piped into `jq`, which printed nothing for empty input without failing. Commit `75ba3be` added `getent` and `--resolve`, and the `Unreachable` status. Article 9 met the same curl behaviour from the network side.
+
+**The wait waited for a scan that never started.** After a reboot of the slow laptop, a release sat at "Wait for the Harbor scan" until it was cancelled after 21 minutes. The image was in Harbor, but it had no scan at all, and the first version of the wait read "no scan" as `Pending`, the same as "scan running". Harbor's log explained it: at the moment of the push, `harbor-core` asked Trivy for its metadata and got `context deadline exceeded`. Trivy was busy, the disk was busy with the build, and Harbor gave up on the scan-on-push without retrying. A minute later Trivy answered in 0.15 seconds, but nothing asked again. And because the first version's `curl` had no time limit, the "15 minutes" of polling could last longer. Commit `eca22aa` changed three things: the wait tells `None` from `Pending`, it asks Harbor for a scan when none has started after a minute, and every `curl` has `--max-time 30`. The CI robot got `create` on `scan` for that request, applied with the second OpenTofu stage (Article 12). The lesson: **an automatic trigger can be lost, so a wait should check that the thing it waits for has started.**
 
 **A colon made a workflow invisible.** An earlier smoke-test workflow for the runners (Article 13) had this line:
 

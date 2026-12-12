@@ -258,6 +258,11 @@ resource "harbor_robot_account" "ci" {
       action   = "pull"
       resource = "repository"
     }
+    # Lets the release ask for a scan when scan-on-push was lost (Trivy busy at push time).
+    access {
+      action   = "create"
+      resource = "scan"
+    }
   }
 }
 
@@ -277,7 +282,7 @@ resource "kubernetes_secret_v1" "ci_robot" {
 
 - A **robot account** is a Harbor user for machines, not people, with only the permissions listed.
 - **`level = "project"`** and **`namespace = harbor_project.tracestock.name`** limit it to the project `tracestock`; the reference also makes OpenTofu create the project first.
-- **`push`** and **`pull`** on **`repository`** are its only two rights. It cannot change project rules or delete images.
+- **`push`** and **`pull`** on **`repository`** let it store and read images. **`create`** on **`scan`** lets it ask Harbor to scan an image, for the case Article 15 tells under "What went wrong". It cannot change project rules or delete images.
 - Harbor names the robot `robot$tracestock+ci`, which **`full_name`** returns.
 - **`kubernetes_secret_v1.ci_robot`** puts the registry address, user name and password into a Secret in the namespace of the CI runners. Article 13 loads it into every runner pod as environment variables, so the password never becomes a GitHub secret.
 
@@ -373,7 +378,7 @@ curl -s -k --resolve harbor.localhost:9443:127.0.0.1 -u "admin:$password" `
 - **Harbor** is a team of components: core, portal, registry, jobservice, a PostgreSQL database, Redis, Trivy and an exporter. Argo CD installs it from the official chart, with our settings in `harbor.yaml`.
 - The chart **invents internal secrets** on every render. OpenTofu generates them once into `harbor-secrets`, and two renders now differ by 0 lines.
 - The project `tracestock` **scans on push**, re-scans **daily**, generates an **SBOM** for every image, and refuses images that are **unsigned**, have a **Critical** finding, or whose scan has **not finished** yet.
-- Harbor's project, scanner policy and **CI robot** come from a **second OpenTofu stage**, which `up.ps1` runs only after the platform is healthy. The robot can only push and pull in one project.
+- Harbor's project, scanner policy and **CI robot** come from a **second OpenTofu stage**, which `up.ps1` runs only after the platform is healthy. The robot can only push, pull and request scans in one project.
 - Default probe timeouts assume fast disks. Harbor's database needed `timeoutSeconds: 10` and `failureThreshold: 6` to survive a laptop hard disk.
 
 ## Next

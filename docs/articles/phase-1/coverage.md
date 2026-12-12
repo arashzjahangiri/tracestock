@@ -49,6 +49,7 @@ Sources: [learning guide](../../learning/phase-1.md) ("What went wrong" sections
 | 39 | Privileged Docker-in-Docker runners | Removed; .NET builds without Docker (ADR 0009) | 16 | ✅ |
 | 40 | New machine: no git identity, no PowerShell | Checklist in the final article | 17 | ✅ |
 | 41 | Grafana killed by its liveness probe while starting slowly after a reboot (`CrashLoopBackOff`, `up.ps1` "Apps not ready") | `livenessProbe.failureThreshold: 30` | 11 | ✅ |
+| 42 | Release waited forever: Harbor dropped scan-on-push when Trivy was busy | The wait asks for a scan after a minute with none; robot gets `scan` `create`; `curl --max-time` | 15 | ✅ |
 
 ## 2. One-time creation steps (from scratch)
 
