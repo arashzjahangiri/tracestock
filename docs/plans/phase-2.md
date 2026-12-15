@@ -41,7 +41,7 @@ The tasks run in this order, because each one needs the one before it. Every tas
 | 5 | REST connector and mock ERP (Dynamics OData and SAP formats) | F2 | Integration tests with Testcontainers pass |
 | 6 | Data-quality report at import | F4 | Report lists missing, wrong and duplicate values from the real dataset |
 | 7 | Publish `sales.recorded` and `stock.changed` to Kafka, keyed by store + SKU | base for C7 | Events land in order per SKU; a trace covers import → Kafka |
-| 8 | Python workspace (uv): `python/forecast` (FastAPI + statsforecast), `python/evals` and `python/finetune` skeletons, pytest in CI | S6 | All three are Python packages whose pytest runs in CI; forecast is deployed |
+| 8 | Python workspace (uv): `python/forecast` (FastAPI + statsforecast), `python/evals` and `python/finetune` skeletons, pytest in CI (fine-tune research: [finetune-on-rented-gpus.md](finetune-on-rented-gpus.md)) | S6 | All three are Python packages whose pytest runs in CI; forecast is deployed |
 | 9 | `python/backtest`: replay Kafka, compare a simple reorder rule with a forecast-based rule | C7 | Report shows stock-out rate and inventory cost; acceptance rate marked "available after P3" |
 | 10 | Close the phase: `deploy/k3d/demo.ps1` stages, `docs/demos/p2-data.md`, `docs/learning/phase-2.md` (same depth as phase-1.md), ROADMAP | close | Demo passes end to end |
 
