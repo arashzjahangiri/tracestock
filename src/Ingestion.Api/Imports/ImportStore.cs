@@ -112,8 +112,9 @@ internal sealed class ImportStore(NpgsqlDataSource dataSource, IOptions<Database
             count = (long)await writer.CompleteAsync(cancellationToken);
         }
 
+        // clock_timestamp(), not now(): inside a transaction now() is when it began.
         await using (var command = new NpgsqlCommand("""
-            UPDATE ingest.import_batch SET status = 'succeeded', row_count = $2, error = NULL, finished_at = now()
+            UPDATE ingest.import_batch SET status = 'succeeded', row_count = $2, error = NULL, finished_at = clock_timestamp()
             WHERE id = $1
             """, connection))
         {
