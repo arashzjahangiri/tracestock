@@ -107,6 +107,7 @@ flowchart TB
 | `src/Proposals.Api` | C# | Store proposals and evidence as events, serve the planner UI, publish through an outbox | C3, C4 |
 | `src/Planner.Ui` | TypeScript | Show proposals, the evidence panel and the approve/reject workflow | C3, C4 |
 | `src/AppHost` | C# | Aspire orchestration for local development | — |
+| `python/datasets` | Python | Load the F1 dataset raw and generate stock and lead times (a Job) | F1 |
 | `python/forecast` | Python | Demand forecast service | C2, S6 |
 | `python/evals` | Python | Eval suite and LLM-as-judge | C6, S2 |
 | `python/backtest` | Python | Replay Kafka history and compute KPIs | C7 |
@@ -474,6 +475,8 @@ Each tool choice gets an ADR in `docs/adr/`. Accepted so far:
 | [0009](docs/adr/0009-base-image-and-vulnerability-loop.md) | Ubuntu chiseled base, weekly rebuild + daily re-scan, runners without Docker |
 | [0010](docs/adr/0010-rebuild-missing-images-per-machine.md) | Each machine rebuilds the deployed images its Harbor lacks |
 | [0011](docs/adr/0011-rootless-buildkit-image-builder.md) | Rootless BuildKit builds images for non-.NET services |
+| [0012](docs/adr/0012-data-platform-cloudnativepg-and-strimzi.md) | CloudNativePG with TimescaleDB and Strimzi Kafka run the data platform |
+| [0013](docs/adr/0013-python-services-and-the-f1-dataset.md) | Python services as signed images; the F1 dataset loads through a Job |
 
 These decisions are open and need an ADR first:
 

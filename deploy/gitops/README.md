@@ -14,7 +14,7 @@ Sync waves set the order:
 | 2 | `kube-prometheus-stack` (Prometheus, Grafana), `loki`, `tempo`, `cloudnative-pg` and `strimzi` (data operators; `strimzi` also creates the `tracestock-data` namespace, [ADR 0012](../../docs/adr/0012-data-platform-cloudnativepg-and-strimzi.md)) |
 | 3 | `data` (PostgreSQL 18 with TimescaleDB as `pg`, Kafka as `kafka`, in `tracestock-data`), `otel-collector` (one OTLP endpoint: `otel-collector.observability:4317` gRPC, `:4318` HTTP), `harbor`, `arc-controller` |
 | 4 | `arc-runners` (runner scale set `tracestock-k3d`, [ADR 0004](../../docs/adr/0004-arc-runners-with-dind.md)), `buildkit` (rootless image builder, [ADR 0011](../../docs/adr/0011-rootless-buildkit-image-builder.md)) |
-| 10 | TraceStock services: `ingestion-api` (charts in `deploy/helm`, [ADR 0007](../../docs/adr/0007-hand-written-helm-charts.md)) |
+| 10 | TraceStock services: `ingestion-api` (charts in `deploy/helm`, [ADR 0007](../../docs/adr/0007-hand-written-helm-charts.md)), `datasets` (the F1 load Job in `tracestock-data`, [ADR 0013](../../docs/adr/0013-python-services-and-the-f1-dataset.md)). Apps that run our own images carry `tracestock.io/our-images: "true"`, so `up.ps1` waits for them only after `images.ps1` |
 
 Platform charts take their values from `platform/<area>/<app>.yaml` through a second `ref: values` source, so the same file can be rendered locally:
 

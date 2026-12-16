@@ -1,0 +1,25 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: datasets
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "10"
+    # Runs an image from our Harbor, so up.ps1 waits for it only after images.ps1 (ADR 0013).
+    tracestock.io/our-images: "true"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io/background
+spec:
+  project: default
+  source:
+    repoURL: git@github.com:arashzjahangiri/tracestock.git
+    targetRevision: main
+    path: deploy/gitops/platform/datasets
+  # The Job needs the database Secret pg-app, which lives in tracestock-data.
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: tracestock-data
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

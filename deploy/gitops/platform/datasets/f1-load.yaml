@@ -1,0 +1,94 @@
+# F1 dataset load (ADR 0013): fetch UCI Online Retail II, load it raw, generate stock and lead
+# times. A Sync hook, so it runs again whenever this file changes, e.g. a new image tag.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: f1-cache
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: f1-load
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  backoffLimit: 1
+  activeDeadlineSeconds: 1800
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: load
+          # The release-datasets workflow updates this tag.
+          image: harbor.localhost:9443/tracestock/datasets:bootstrap
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: pg-app
+                  key: uri
+            - name: F1_DATASET_URL
+              value: https://archive.ics.uci.edu/static/public/502/online+retail+ii.zip
+            - name: F1_DATASET_SHA256
+              value: 572e36277c2390fbfde10664750731e0a86f55e33470d91919085f0408e67bfb
+            - name: F1_CACHE_DIR
+              value: /cache
+            # Changes only with a generator rule, a setting below or a numpy upgrade.
+            - name: F1_EXPECTED_TABLES_SHA256
+              value: 0c5159059dfbd7aff43e2929599a941032f2f59154607d419a9cdf7a8e47a641
+            - name: F1_SEED
+              value: "20091201"
+            - name: F1_SUPPLIER_COUNT
+              value: "20"
+            - name: F1_LEAD_TIME_MIN_DAYS
+              value: "5"
+            - name: F1_LEAD_TIME_MAX_DAYS
+              value: "30"
+            - name: F1_OPENING_WINDOW_DAYS
+              value: "56"
+            - name: F1_OPENING_COVER_DAYS
+              value: "30"
+            - name: F1_DEMAND_WINDOW_DAYS
+              value: "28"
+            # 21 measured best for this lumpy wholesale demand: 9.2 % of units expedited (ADR 0013).
+            - name: F1_SAFETY_DAYS
+              value: "21"
+            - name: F1_ORDER_COVER_DAYS
+              value: "30"
+          resources:
+            requests:
+              cpu: 250m
+              memory: 1Gi
+            limits:
+              memory: 2Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: cache
+              mountPath: /cache
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: cache
+          persistentVolumeClaim:
+            claimName: f1-cache
+        - name: tmp
+          emptyDir: {}

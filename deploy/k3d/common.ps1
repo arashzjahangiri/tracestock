@@ -6,8 +6,8 @@ $PSNativeCommandUseErrorActionPreference = $false
 
 $ClusterName = 'tracestock'
 $NetworkName = "k3d-$ClusterName"
-$AppNamespace = 'tracestock'   # TraceStock's own services; their images come from Harbor
 $RootApp = 'root'              # app of apps, made by deploy/tofu/main.tf
+$OurImagesAnnotation = 'tracestock.io/our-images'  # on apps that run images from our Harbor
 $RepoRoot = (Resolve-Path "$PSScriptRoot/../..").Path
 $TraceStockHome = Join-Path $HOME '.tracestock'
 $ToolboxDir = Join-Path $RepoRoot 'deploy/toolbox'
@@ -137,8 +137,8 @@ function Wait-Nodes([int]$TimeoutSeconds = 90) {
 
 # Waits until every Argo CD app is Synced and Healthy. With -Since, an app only counts after a
 # reconcile that started after that time, so a stale "Healthy" from before a push is ignored.
-# With -PlatformOnly, apps deployed to the tracestock namespace are skipped: their images live in
-# Harbor, which is empty on a fresh cluster until the Release workflow pushes them.
+# With -PlatformOnly, apps marked with $OurImagesAnnotation are skipped: their images live in
+# Harbor, which may lack them until images.ps1 or a release adds them.
 # Root counts for sync, not health: its health is its children's, which can lag for minutes and
 # would block -PlatformOnly on a tracestock app.
 function Wait-Apps {
@@ -150,7 +150,7 @@ function Wait-Apps {
         try { $json = Invoke-Tool kubectl @('-n', 'argocd', 'get', 'applications', '-o', 'json', '--request-timeout=10s') } catch { }
         if ($json) {
             $apps = ($json | ConvertFrom-Json).items
-            if ($PlatformOnly) { $apps = $apps | Where-Object { $_.spec.destination.namespace -ne $AppNamespace } }
+            if ($PlatformOnly) { $apps = $apps | Where-Object { $_.metadata.annotations.$OurImagesAnnotation -ne 'true' } }
             $failed = $apps | Where-Object { $_.status.operationState.phase -in 'Failed', 'Error' }
             if ($failed) {
                 $failed | ForEach-Object { Write-Host "  $($_.metadata.name): $($_.status.operationState.message)" }

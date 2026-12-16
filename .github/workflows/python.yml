@@ -1,0 +1,34 @@
+name: Python
+
+# Tests of the uv workspace in python/ on GitHub-hosted runners: on every push to main and every
+# pull request that touches it, because work lands on main directly (ADR 0013). No cluster needed.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "python/**"
+      - ".github/workflows/python.yml"
+  pull_request:
+    paths:
+      - "python/**"
+      - ".github/workflows/python.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: python
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.9.30"
+      - name: Install
+        run: uv sync --locked --all-packages
+      - name: Test
+        # Includes the pinned hash of the generated tables: proof that every machine gets the same data.
+        run: uv run --locked pytest

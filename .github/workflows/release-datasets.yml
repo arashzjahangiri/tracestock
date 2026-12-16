@@ -1,0 +1,74 @@
+name: Release datasets
+
+# On main: test, build the F1 dataset image with the in-cluster BuildKit, push it to Harbor, sign
+# it, then commit the new tag so Argo CD runs the load Job again (ADR 0011, ADR 0013).
+on:
+  push:
+    branches: [main]
+    paths:
+      - "python/**"
+      - ".github/workflows/release-datasets.yml"
+      - ".github/actions/trust-ca/**"
+      - ".github/actions/build-image/**"
+      - ".github/actions/sign-image/**"
+  # Weekly rebuild picks up the patched base image even when our code is unchanged (ADR 0009).
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: release-datasets
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  SERVICE: datasets
+  JOB_MANIFEST: deploy/gitops/platform/datasets/f1-load.yaml
+
+jobs:
+  release:
+    # HARBOR_* and COSIGN_* / TRACESTOCK_ROOT_CA come from the runner pod's Secrets.
+    runs-on: tracestock-k3d
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.9.30"
+
+      - name: Test
+        working-directory: python
+        run: uv run --locked --all-packages pytest
+
+      - uses: ./.github/actions/trust-ca
+
+      - name: Tag
+        id: tag
+        # Run number makes every build unique, so a rebuild of the same commit still deploys.
+        run: echo "tag=sha-${GITHUB_SHA::7}-r${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+
+      - id: image
+        uses: ./.github/actions/build-image
+        with:
+          context: python
+          dockerfile-dir: python/${{ env.SERVICE }}
+          repository: ${{ env.SERVICE }}
+          tag: ${{ steps.tag.outputs.tag }}
+
+      - uses: ./.github/actions/sign-image
+        with:
+          image-ref: ${{ steps.image.outputs.ref }}
+          repository: ${{ env.SERVICE }}
+
+      - name: Deploy through Git
+        # A GITHUB_TOKEN push does not trigger workflows, so this cannot loop.
+        run: |
+          tag="${{ steps.tag.outputs.tag }}"
+          sed -i "s|\(image: .*/tracestock/$SERVICE:\).*|\1$tag|" "$JOB_MANIFEST"
+          grep -q "/tracestock/$SERVICE:$tag$" "$JOB_MANIFEST" || { echo "Tag not set in $JOB_MANIFEST"; exit 1; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Deploy $SERVICE $tag"
+          git pull --rebase origin main
+          git push origin HEAD:main

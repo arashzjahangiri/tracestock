@@ -1,0 +1,19 @@
+[project]
+name = "tracestock-datasets"
+version = "0.1.0"
+description = "Loads the F1 dataset (UCI Online Retail II) raw, and generates stock and lead times"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "fastexcel>=0.16",
+    "numpy>=2.3",
+    "polars>=1.30",
+    "psycopg[binary]>=3.2",
+    "pyarrow>=21",
+]
+
+[project.scripts]
+tracestock-datasets = "tracestock_datasets.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.9,<0.10"]
+build-backend = "uv_build"

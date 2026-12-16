@@ -19,7 +19,8 @@ function Get-Secret([string]$Namespace, [string]$Name) {
     $values
 }
 
-# Chart deploy/helm/<name> deploys the image built from src/<Name.In.Pascal.Case> (ingestion-api -> Ingestion.Api).
+# Chart deploy/helm/<name>: .NET image from src/<Name.In.Pascal.Case> (ingestion-api -> Ingestion.Api).
+# Manifest under deploy/gitops/platform naming tracestock/<name>: image from python/<name>/Dockerfile.
 function Get-DeployedImages {
     foreach ($chart in Get-ChildItem (Join-Path $RepoRoot 'deploy/helm') -Directory) {
         $valuesFile = Join-Path $chart.FullName 'values.yaml'
@@ -30,8 +31,68 @@ function Get-DeployedImages {
         if (-not $repository -or -not $tag) { continue }
         $project = 'src/' + (($chart.Name -split '-' | ForEach-Object { $_.Substring(0, 1).ToUpper() + $_.Substring(1) }) -join '.')
         if (-not (Test-Path (Join-Path $RepoRoot $project))) { throw "Chart $($chart.Name) has no project $project" }
-        [pscustomobject]@{ Repository = $repository; Tag = $tag[0].Groups[1].Value; Commit = $tag[0].Groups[2].Value; Project = $project }
+        [pscustomobject]@{ Kind = 'dotnet'; Repository = $repository; Tag = $tag[0].Groups[1].Value
+            Commit = $tag[0].Groups[2].Value; Project = $project }
     }
+    $pattern = "image:\s*$([regex]::Escape($registry))/(tracestock/([a-z0-9-]+)):(sha-([0-9a-f]{7})-r\d+)\s*$"
+    $manifests = Get-ChildItem (Join-Path $RepoRoot 'deploy/gitops/platform') -Recurse -Filter *.yaml
+    foreach ($match in ($manifests | Select-String $pattern).Matches) {
+        $name = $match.Groups[2].Value
+        if (-not (Test-Path (Join-Path $RepoRoot "python/$name/Dockerfile"))) { throw "Image $name has no python/$name/Dockerfile" }
+        [pscustomobject]@{ Kind = 'dockerfile'; Repository = $match.Groups[1].Value; Tag = $match.Groups[3].Value
+            Commit = $match.Groups[4].Value; Project = $name }
+    }
+}
+
+# The commit goes in as a tar on stdin, so the build writes nothing to the host. Restored
+# packages stay in the tracestock-nuget volume for the next build. Returns the pushed digest.
+function Build-DotnetImage($Image, [string]$Commit) {
+    $network = if ($IsLinux) { @('--network', 'host') } else { @('--add-host', 'harbor.localhost:host-gateway') }
+    $build = 'mkdir /src && tar -x -C /src && cd /src && ' +
+        'cat /etc/ssl/certs/ca-certificates.crt /ca/tracestock-root-ca.crt > /tmp/ca-bundle.crt && ' +
+        'SSL_CERT_FILE=/tmp/ca-bundle.crt dotnet publish "$PROJECT" -c Release /t:PublishContainer -v q ' +
+        '-p:ContainerRegistry="$HARBOR_REGISTRY" -p:ContainerImageTags="$TAG" -getProperty:GeneratedContainerDigest'
+    $env:DOTNET_CONTAINER_REGISTRY_UNAME = $robot.HARBOR_USERNAME
+    $env:DOTNET_CONTAINER_REGISTRY_PWORD = $robot.HARBOR_PASSWORD
+    try {
+        $run = @('run', '--rm', '-i') + $network + @(
+            '-v', 'tracestock-nuget:/root/.nuget/packages', '-v', "${TraceStockHome}:/ca:ro",
+            '-e', 'DOTNET_CONTAINER_REGISTRY_UNAME', '-e', 'DOTNET_CONTAINER_REGISTRY_PWORD',
+            '-e', "HARBOR_REGISTRY=$registry", '-e', "PROJECT=$($Image.Project)", '-e', "TAG=$($Image.Tag)",
+            '-e', 'DOTNET_CLI_TELEMETRY_OPTOUT=1', '-e', 'DOTNET_NOLOGO=1',
+            $sdkImage, 'sh', '-c', $build)
+        $digest = (git -C $RepoRoot archive --format=tar $Commit | docker @run 2>&1 | Select-Object -Last 1).ToString().Trim()
+        if ($LASTEXITCODE -ne 0 -or $digest -notlike 'sha256:*') { throw "Image build for $($Image.Repository) failed: $digest" }
+        $digest
+    }
+    finally {
+        Remove-Item Env:DOTNET_CONTAINER_REGISTRY_UNAME, Env:DOTNET_CONTAINER_REGISTRY_PWORD -ErrorAction SilentlyContinue
+    }
+}
+
+# Context: the commit's python/ folder as a tar on stdin. No attestations: they make the push an index
+# whose inner manifest Harbor refuses as unsigned (412). The login lives in a throwaway Docker config.
+function Build-DockerfileImage($Image, [string]$Commit) {
+    $ref = "$registry/$($Image.Repository):$($Image.Tag)"
+    $git = @('-C', $RepoRoot, 'archive', '--format=tar', "${Commit}:python")
+    git @git | docker build -q --provenance=false --sbom=false -t $ref -f "$($Image.Project)/Dockerfile" - | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Image build for $ref failed" }
+    $config = Join-Path $TraceStockHome 'docker-push'
+    $previous = $env:DOCKER_CONFIG
+    $env:DOCKER_CONFIG = $config
+    try {
+        $robot.HARBOR_PASSWORD | docker login $registry -u $robot.HARBOR_USERNAME --password-stdin | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "docker login to $registry failed" }
+        Invoke-Native docker @('push', '-q', $ref) | Out-Null
+    }
+    finally {
+        $env:DOCKER_CONFIG = $previous
+        Remove-Item $config -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    $repoDigest = docker image inspect $ref --format '{{index .RepoDigests 0}}'
+    $digest = ($repoDigest -split '@')[1]
+    if ($digest -notlike 'sha256:*') { throw "No digest for $ref after push: $repoDigest" }
+    $digest
 }
 
 # The tracestock project is public (pull is anonymous), so the check needs no secret. Only 404
@@ -69,28 +130,7 @@ foreach ($image in $missing) {
     Invoke-Native git @('-C', $RepoRoot, 'fetch', '-q', 'origin') | Out-Null
     $commit = (Invoke-Native git @('-C', $RepoRoot, 'rev-parse', "$($image.Commit)^{commit}")).Trim()
 
-    # The commit goes in as a tar on stdin, so the build writes nothing to the host. Restored
-    # packages stay in the tracestock-nuget volume for the next build.
-    $network = if ($IsLinux) { @('--network', 'host') } else { @('--add-host', 'harbor.localhost:host-gateway') }
-    $build = 'mkdir /src && tar -x -C /src && cd /src && ' +
-        'cat /etc/ssl/certs/ca-certificates.crt /ca/tracestock-root-ca.crt > /tmp/ca-bundle.crt && ' +
-        'SSL_CERT_FILE=/tmp/ca-bundle.crt dotnet publish "$PROJECT" -c Release /t:PublishContainer -v q ' +
-        '-p:ContainerRegistry="$HARBOR_REGISTRY" -p:ContainerImageTags="$TAG" -getProperty:GeneratedContainerDigest'
-    $env:DOTNET_CONTAINER_REGISTRY_UNAME = $robot.HARBOR_USERNAME
-    $env:DOTNET_CONTAINER_REGISTRY_PWORD = $robot.HARBOR_PASSWORD
-    try {
-        $run = @('run', '--rm', '-i') + $network + @(
-            '-v', 'tracestock-nuget:/root/.nuget/packages', '-v', "${TraceStockHome}:/ca:ro",
-            '-e', 'DOTNET_CONTAINER_REGISTRY_UNAME', '-e', 'DOTNET_CONTAINER_REGISTRY_PWORD',
-            '-e', "HARBOR_REGISTRY=$registry", '-e', "PROJECT=$($image.Project)", '-e', "TAG=$($image.Tag)",
-            '-e', 'DOTNET_CLI_TELEMETRY_OPTOUT=1', '-e', 'DOTNET_NOLOGO=1',
-            $sdkImage, 'sh', '-c', $build)
-        $digest = (git -C $RepoRoot archive --format=tar $commit | docker @run 2>&1 | Select-Object -Last 1).ToString().Trim()
-        if ($LASTEXITCODE -ne 0 -or $digest -notlike 'sha256:*') { throw "Image build for $ref failed: $digest" }
-    }
-    finally {
-        Remove-Item Env:DOTNET_CONTAINER_REGISTRY_UNAME, Env:DOTNET_CONTAINER_REGISTRY_PWORD -ErrorAction SilentlyContinue
-    }
+    $digest = if ($image.Kind -eq 'dotnet') { Build-DotnetImage $image $commit } else { Build-DockerfileImage $image $commit }
 
     # Harbor refuses to serve an image while its scan runs, and cosign must read the manifest.
     Write-Step "Pushed $ref; waiting for the Harbor scan"
@@ -123,5 +163,10 @@ foreach ($image in $missing) {
 }
 
 # Pods that gave up pulling wait up to 5 minutes before the next try, so start them again now.
-Invoke-Tool kubectl @('-n', $AppNamespace, 'delete', 'pods', '--field-selector=status.phase=Pending',
-    '--wait=false', '--request-timeout=10s') | Out-Null
+$pods = (Invoke-Tool kubectl @('get', 'pods', '-A', '--field-selector=status.phase=Pending', '-o', 'json',
+        '--request-timeout=10s') | ConvertFrom-Json).items |
+    Where-Object { $_.spec.containers.image -like "$registry/tracestock/*" }
+foreach ($pod in $pods) {
+    Invoke-Tool kubectl @('-n', $pod.metadata.namespace, 'delete', 'pod', $pod.metadata.name, '--wait=false',
+        '--request-timeout=10s') | Out-Null
+}

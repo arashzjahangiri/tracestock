@@ -425,6 +425,10 @@ FodyWeavers.xsd
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
 
+# Python (uv workspace in python/)
+.venv/
+.pytest_cache/
+
 # OpenTofu
 .terraform/
 *.tfstate
