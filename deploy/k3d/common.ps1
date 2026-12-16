@@ -7,6 +7,7 @@ $PSNativeCommandUseErrorActionPreference = $false
 $ClusterName = 'tracestock'
 $NetworkName = "k3d-$ClusterName"
 $AppNamespace = 'tracestock'   # TraceStock's own services; their images come from Harbor
+$RootApp = 'root'              # app of apps, made by deploy/tofu/main.tf
 $RepoRoot = (Resolve-Path "$PSScriptRoot/../..").Path
 $TraceStockHome = Join-Path $HOME '.tracestock'
 $ToolboxDir = Join-Path $RepoRoot 'deploy/toolbox'
@@ -138,6 +139,8 @@ function Wait-Nodes([int]$TimeoutSeconds = 90) {
 # reconcile that started after that time, so a stale "Healthy" from before a push is ignored.
 # With -PlatformOnly, apps deployed to the tracestock namespace are skipped: their images live in
 # Harbor, which is empty on a fresh cluster until the Release workflow pushes them.
+# Root counts for sync, not health: its health is its children's, which can lag for minutes and
+# would block -PlatformOnly on a tracestock app.
 function Wait-Apps {
     param([int]$TimeoutSeconds = 180, [Nullable[datetime]]$Since = $null, [switch]$PlatformOnly)
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
@@ -154,7 +157,8 @@ function Wait-Apps {
                 throw 'Argo CD sync failed'
             }
             $pending = $apps | Where-Object {
-                $_.status.sync.status -ne 'Synced' -or $_.status.health.status -ne 'Healthy' -or
+                $_.status.sync.status -ne 'Synced' -or
+                ($_.metadata.name -ne $RootApp -and $_.status.health.status -ne 'Healthy') -or
                 ($Since -and ([datetime]$_.status.reconciledAt).ToUniversalTime() -lt $Since)
             }
             if ($apps -and -not $pending) {
