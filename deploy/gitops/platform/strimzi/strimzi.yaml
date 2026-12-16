@@ -1,0 +1,11 @@
+# Values for the strimzi-kafka-operator chart 1.4.0. ADR 0012.
+# Watch only the data namespace; the chart default resources (384Mi) stay.
+watchNamespaces:
+  - tracestock-data
+# Longer leader lease (defaults 15 s and 10 s), for the same slow-disk reason as
+# the CloudNativePG operator.
+extraEnvs:
+  - name: STRIMZI_LEADER_ELECTION_LEASE_DURATION_MS
+    value: "60000"
+  - name: STRIMZI_LEADER_ELECTION_RENEW_DEADLINE_MS
+    value: "45000"

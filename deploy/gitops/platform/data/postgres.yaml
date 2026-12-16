@@ -1,0 +1,68 @@
+# PostgreSQL 18 with TimescaleDB (Apache-2 edition), run by CloudNativePG. ADR 0012.
+# TimescaleDB comes as an extension image mounted at start (image volume),
+# so the PostgreSQL image stays the official minimal one.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: pg
+spec:
+  instances: 1
+  # Longer primary lease (defaults 15/10/2 s) so a slow API server does not stop
+  # the primary. Kept: renew + retry + isolation timeout (1 s) < duration.
+  # Applies after the primary pod restarts.
+  primaryLease:
+    leaseDurationSeconds: 60
+    renewDeadlineSeconds: 45
+    retryPeriodSeconds: 5
+  imageName: ghcr.io/cloudnative-pg/postgresql:18-minimal-trixie@sha256:219bfbb7aba55a5bb19af7e4969aed6c8c88d1b6e86439a38df66ff3ce84fdcd
+  storage:
+    size: 5Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      memory: 512Mi
+  postgresql:
+    shared_preload_libraries:
+      - timescaledb
+    parameters:
+      timescaledb.telemetry_level: "off"
+      max_locks_per_transaction: "128"
+    extensions:
+      - name: timescaledb-oss
+        image:
+          reference: ghcr.io/cloudnative-pg/timescaledb-oss:2.32.0-18-trixie@sha256:076935eb556c7f8346d77f028e98beb4fc9000bd2698fb134a54e2a0714ae125
+  # Creates the app database, owned by the app user; the operator puts the
+  # password in the Secret pg-app.
+  bootstrap:
+    initdb:
+      database: app
+      owner: app
+---
+# Runs CREATE EXTENSION timescaledb in the app database. The version must
+# match the extension image above.
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: pg-app
+spec:
+  name: app
+  owner: app
+  cluster:
+    name: pg
+  extensions:
+    - name: timescaledb
+      version: "2.32.0"
+---
+# Database metrics for the existing Prometheus (it picks up every PodMonitor).
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: pg
+spec:
+  selector:
+    matchLabels:
+      cnpg.io/cluster: pg
+  podMetricsEndpoints:
+    - port: metrics

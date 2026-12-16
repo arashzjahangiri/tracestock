@@ -1,0 +1,14 @@
+# Values for the cloudnative-pg chart 0.30.0 (operator 1.31.0). ADR 0012.
+# The operator watches every namespace (clusterWide, the chart default);
+# the only Cluster is in tracestock-data.
+# Longer leader lease (defaults 15 s and 10 s): on a slow disk the API server answers
+# late, the renewal times out and the operator exits on purpose.
+additionalArgs:
+  - --leader-lease-duration=60
+  - --leader-renew-deadline=45
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    memory: 256Mi

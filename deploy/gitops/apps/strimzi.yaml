@@ -1,0 +1,36 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: strimzi
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io/background
+spec:
+  project: default
+  sources:
+    - repoURL: https://strimzi.io/charts/
+      chart: strimzi-kafka-operator
+      targetRevision: 1.4.0
+      helm:
+        releaseName: strimzi
+        valueFiles:
+          - $values/deploy/gitops/platform/strimzi/strimzi.yaml
+    - repoURL: git@github.com:arashzjahangiri/tracestock.git
+      targetRevision: main
+      ref: values
+    # The tracestock-data namespace: the chart puts the operator's RoleBindings there.
+    - repoURL: git@github.com:arashzjahangiri/tracestock.git
+      targetRevision: main
+      path: deploy/gitops/platform/strimzi/manifests
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: strimzi
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

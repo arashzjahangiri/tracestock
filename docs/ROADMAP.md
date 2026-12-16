@@ -72,7 +72,7 @@ Data and backtest (C7, S6, F1, F2, F4). The plan was approved on 2026-12-10: ten
 | Task | Result | Commit | ADR |
 |---|---|---|---|
 | 1. Image builder for non-.NET services | ✅ rootless BuildKit; Python image built, scanned, signed (check run 48787228158) | `19a47b2` | 0011 |
-| 2. CloudNativePG + TimescaleDB, Strimzi Kafka | ⬜ | | |
+| 2. CloudNativePG + TimescaleDB, Strimzi Kafka | ✅ PostgreSQL 18 + TimescaleDB 2.32 (extension image), one KRaft broker; smoke tests passed on both machines, restart on the desktop (laptop re-test open); +0.9 GiB used, 2.3 GiB requested | merge of `phase-2-task-2` | 0012 |
 | 3. F1 dataset and stock/lead-time generator | ⬜ | | |
 | 4. CSV/Excel connector | ⬜ | | |
 | 5. REST connector and mock ERP | ⬜ | | |

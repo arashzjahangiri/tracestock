@@ -1,0 +1,10 @@
+# Created here, not by the data app, because the Strimzi chart puts the
+# operator's RoleBindings in it (wave 2), before the data app runs (wave 3).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: tracestock-data
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+    # It holds the database and Kafka volumes: never delete it on prune.
+    argocd.argoproj.io/sync-options: Prune=false

@@ -1,0 +1,61 @@
+# One Kafka broker in KRaft mode, run by Strimzi. Phase 2 decision 1, ADR 0012.
+# The node is both controller and broker; history stays on a persistent
+# volume because the backtest replays it.
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaNodePool
+metadata:
+  name: dual-role
+  labels:
+    strimzi.io/cluster: kafka
+spec:
+  replicas: 1
+  roles:
+    - controller
+    - broker
+  storage:
+    type: jbod
+    volumes:
+      - id: 0
+        type: persistent-claim
+        size: 5Gi
+        kraftMetadata: shared
+  jvmOptions:
+    -Xms: 512m
+    -Xmx: 512m
+  resources:
+    requests:
+      cpu: 200m
+      memory: 1Gi
+    limits:
+      memory: 1Gi
+---
+apiVersion: kafka.strimzi.io/v1
+kind: Kafka
+metadata:
+  name: kafka
+spec:
+  kafka:
+    version: 4.4.0
+    metadataVersion: 4.4-IV2
+    # In-cluster only, without TLS: kafka-kafka-bootstrap.tracestock-data:9092.
+    listeners:
+      - name: plain
+        port: 9092
+        type: internal
+        tls: false
+    # One broker, so every replication factor is 1.
+    config:
+      offsets.topic.replication.factor: 1
+      transaction.state.log.replication.factor: 1
+      transaction.state.log.min.isr: 1
+      default.replication.factor: 1
+      min.insync.replicas: 1
+  # Topics are KafkaTopic resources (task 7). No User Operator: no Kafka users yet.
+  entityOperator:
+    topicOperator:
+      resources:
+        requests:
+          cpu: 50m
+          memory: 256Mi
+        limits:
+          memory: 256Mi

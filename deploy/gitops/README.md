@@ -11,8 +11,8 @@ Sync waves set the order:
 |---|---|
 | 0 | `cert-manager` |
 | 1 | `cert-manager-issuers` (root CA and the `tracestock-ca` ClusterIssuer) |
-| 2 | `kube-prometheus-stack` (Prometheus, Grafana), `loki`, `tempo` |
-| 3 | `otel-collector` (one OTLP endpoint: `otel-collector.observability:4317` gRPC, `:4318` HTTP), `harbor`, `arc-controller` |
+| 2 | `kube-prometheus-stack` (Prometheus, Grafana), `loki`, `tempo`, `cloudnative-pg` and `strimzi` (data operators; `strimzi` also creates the `tracestock-data` namespace, [ADR 0012](../../docs/adr/0012-data-platform-cloudnativepg-and-strimzi.md)) |
+| 3 | `data` (PostgreSQL 18 with TimescaleDB as `pg`, Kafka as `kafka`, in `tracestock-data`), `otel-collector` (one OTLP endpoint: `otel-collector.observability:4317` gRPC, `:4318` HTTP), `harbor`, `arc-controller` |
 | 4 | `arc-runners` (runner scale set `tracestock-k3d`, [ADR 0004](../../docs/adr/0004-arc-runners-with-dind.md)), `buildkit` (rootless image builder, [ADR 0011](../../docs/adr/0011-rootless-buildkit-image-builder.md)) |
 | 10 | TraceStock services: `ingestion-api` (charts in `deploy/helm`, [ADR 0007](../../docs/adr/0007-hand-written-helm-charts.md)) |
 
