@@ -54,6 +54,11 @@ spec:
   extensions:
     - name: timescaledb
       version: "2.32.0"
+  # Staging tables of Ingestion.Api (ADR 0014). The role ingestion owns this schema
+  # and has no rights elsewhere; a new schema grants nothing to PUBLIC.
+  schemas:
+    - name: ingest
+      owner: ingestion
 ---
 # Database metrics for the existing Prometheus (it picks up every PodMonitor).
 apiVersion: monitoring.coreos.com/v1

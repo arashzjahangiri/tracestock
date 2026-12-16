@@ -1,0 +1,32 @@
+name: .NET
+
+# All .NET tests on GitHub-hosted runners, which have Docker: the integration tests start
+# PostgreSQL with Testcontainers. On every push to main that touches .NET code, because work
+# lands on main directly and the in-cluster runner of release.yml has no Docker; ci.yml runs
+# the same tests on pull requests (ADR 0014, decision 7).
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "Directory.Build.props"
+      - "Directory.Packages.props"
+      - "global.json"
+      - "nuget.config"
+      - "TraceStock.slnx"
+      - ".github/workflows/dotnet.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Build and test
+        run: dotnet test --solution TraceStock.slnx

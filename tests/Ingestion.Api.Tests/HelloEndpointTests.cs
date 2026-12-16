@@ -6,9 +6,17 @@ using Xunit;
 
 namespace TraceStock.Ingestion.Api.Tests;
 
-public sealed class HelloEndpointTests(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+public sealed class HelloEndpointTests(HelloEndpointTests.NoDatabaseFactory factory)
+    : IClassFixture<HelloEndpointTests.NoDatabaseFactory>
 {
+    // No database runs here: the import worker keeps retrying in the background, which these
+    // endpoints do not need.
+    public sealed class NoDatabaseFactory : WebApplicationFactory<Program>
+    {
+        protected override void ConfigureWebHost(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder) =>
+            builder.UseSetting("Database:ConnectionString", "Host=localhost;Port=1;Username=ingestion");
+    }
+
     private readonly WebApplicationFactory<Program> _factory = factory;
     private readonly HttpClient _client = factory.CreateClient();
 

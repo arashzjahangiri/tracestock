@@ -14,7 +14,10 @@ spec:
       labels:
         {{- include "ingestion-api.labels" . | nindent 8 }}
     spec:
-      automountServiceAccountToken: false
+      # The token lets the service read its database password, the one Secret its Role allows
+      # (deploy/gitops/platform/data/ingestion.yaml, ADR 0014).
+      serviceAccountName: {{ .Chart.Name }}
+      automountServiceAccountToken: true
       securityContext:
         runAsNonRoot: true
         seccompProfile:
@@ -34,6 +37,14 @@ spec:
               value: {{ .Values.otel.serviceName | quote }}
             - name: Build__Version
               value: {{ .Values.image.tag | quote }}
+            - name: Database__ConnectionString
+              value: {{ .Values.database.connectionString | quote }}
+            - name: Database__PasswordSecret__Namespace
+              value: {{ .Values.database.passwordSecret.namespace | quote }}
+            - name: Database__PasswordSecret__Name
+              value: {{ .Values.database.passwordSecret.name | quote }}
+            - name: Imports__Directory
+              value: /tmp/imports
           readinessProbe:
             httpGet:
               path: /health
@@ -53,5 +64,8 @@ spec:
             - name: tmp
               mountPath: /tmp
       volumes:
+        # Holds uploads twice at most: ASP.NET Core's buffer of the form, and the file waiting
+        # for the worker (256 MB each, at most).
         - name: tmp
-          emptyDir: {}
+          emptyDir:
+            sizeLimit: {{ .Values.uploadSpace }}

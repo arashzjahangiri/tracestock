@@ -1,16 +1,33 @@
 using System.Diagnostics;
 using Microsoft.Extensions.Options;
+using OpenTelemetry.Trace;
 using TraceStock.Ingestion.Api;
+using TraceStock.Ingestion.Api.Database;
+using TraceStock.Ingestion.Api.Imports;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
 builder.Services.Configure<BuildOptions>(builder.Configuration.GetSection(BuildOptions.SectionName));
 
+// The CSV/Excel connector (ADR 0014).
+builder.AddIngestDatabase();
+builder.Services.AddOptions<ImportOptions>().Bind(builder.Configuration.GetSection(ImportOptions.SectionName)).ValidateOnStart();
+builder.Services.AddSingleton<IValidateOptions<ImportOptions>, ImportOptionsValidator>();
+builder.Services.AddSingleton<ImportQueue>();
+builder.Services.AddSingleton<ImportStore>();
+builder.Services.AddHostedService<ImportWorker>();
+builder.Services.ConfigureOpenTelemetryTracerProvider(tracing => tracing
+    .AddSource(ImportWorker.ActivitySource.Name)
+    .AddSource("Npgsql"));
+var maxUploadBytes = builder.Configuration.GetSection(ImportOptions.SectionName).Get<ImportOptions>()?.MaxUploadBytes
+    ?? new ImportOptions().MaxUploadBytes;
+
 var app = builder.Build();
 app.MapDefaultEndpoints();
+app.MapImports(maxUploadBytes);
 
 // Skeleton endpoint that proves the pipeline end to end: the version names the build serving it,
-// and the trace ID links the response to its trace in Grafana. Feature F2 replaces it.
+// and the trace ID links the response to its trace in Grafana.
 app.MapGet("/hello", (IOptions<BuildOptions> build) => new HelloResponse(
     "Hello from TraceStock ingestion",
     build.Value.Version,

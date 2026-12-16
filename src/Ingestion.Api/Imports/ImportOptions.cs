@@ -1,0 +1,47 @@
+namespace TraceStock.Ingestion.Api.Imports;
+
+// Configuration section "Imports": where uploads wait, how large they may be, and the named
+// mapping profiles a caller picks from (ADR 0014, decision 2).
+internal sealed class ImportOptions
+{
+    public const string SectionName = "Imports";
+
+    // Uploads wait here until the worker has staged them; the chart mounts an emptyDir.
+    public string Directory { get; set; } = Path.Combine(Path.GetTempPath(), "imports");
+
+    public long MaxUploadBytes { get; set; } = 256L * 1024 * 1024;
+
+    public Dictionary<string, ImportProfile> Profiles { get; set; } = new(StringComparer.Ordinal);
+}
+
+internal enum FileFormat
+{
+    Csv,
+    Excel,
+}
+
+internal sealed class ImportProfile
+{
+    public FileFormat Format { get; set; }
+
+    // Which staging table the rows go to; see ImportKind.
+    public string Kind { get; set; } = ImportKind.Sales.Name;
+
+    // CSV only. Null detects one of , ; tab | from the header row.
+    public char? Delimiter { get; set; }
+
+    // CSV only, as Encoding.GetEncoding understands it.
+    public string Encoding { get; set; } = "utf-8";
+
+    // Excel only. Empty reads every sheet.
+    public List<string> Sheets { get; set; } = [];
+
+    // The row that holds the headers, counted from 1. Rows above it are ignored.
+    public int HeaderRow { get; set; } = 1;
+
+    // Not used while staging: task 6 parses the text with it.
+    public string? DateFormat { get; set; }
+
+    // Field of the kind → header in the file, matched without regard to case.
+    public Dictionary<string, string> Columns { get; set; } = new(StringComparer.Ordinal);
+}

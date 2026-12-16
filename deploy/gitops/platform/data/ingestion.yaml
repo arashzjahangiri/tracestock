@@ -1,0 +1,43 @@
+# The database role of Ingestion.Api. ADR 0014, decision 6.
+# CloudNativePG generates its password into the Secret pg-ingestion-password and
+# replaces it every 30 days, 7 days before it expires. PostgreSQL's VALID UNTIL
+# follows the expiry, so a rotation stalled for 7 days locks the role out.
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata:
+  name: pg-ingestion
+spec:
+  cluster:
+    name: pg
+  name: ingestion
+  comment: Ingestion.Api, owns the schema ingest
+  login: true
+  password:
+    mode: generate
+    duration: 720h
+    renewBefore: 168h
+---
+# Ingestion.Api runs in the namespace tracestock and reads the password itself,
+# through the Kubernetes API, whenever it changes. It may read this one Secret only.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: ingestion-db-password
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["pg-ingestion-password"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ingestion-db-password
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: ingestion-db-password
+subjects:
+  - kind: ServiceAccount
+    name: ingestion-api
+    namespace: tracestock

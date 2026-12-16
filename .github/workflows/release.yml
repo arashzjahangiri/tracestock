@@ -43,7 +43,8 @@ jobs:
           global-json-file: global.json
 
       - name: Build and test
-        run: dotnet test --solution TraceStock.slnx
+        # The runner has no Docker, so the Testcontainers tests run in dotnet.yml (ADR 0014).
+        run: dotnet test --solution TraceStock.slnx --filter-not-trait "Category=Integration"
 
       - uses: ./.github/actions/trust-ca
 

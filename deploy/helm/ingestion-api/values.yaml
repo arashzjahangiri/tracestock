@@ -12,6 +12,15 @@ otel:
   endpoint: http://otel-collector.observability:4318
   serviceName: ingestion-api
 
+# The role ingestion and its Secret are declared with the database (ADR 0014).
+database:
+  connectionString: Host=pg-rw.tracestock-data;Port=5432;Database=app;Username=ingestion
+  passwordSecret:
+    namespace: tracestock-data
+    name: pg-ingestion-password
+
+uploadSpace: 1Gi
+
 resources:
   requests:
     cpu: 50m
