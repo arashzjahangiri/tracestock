@@ -54,6 +54,10 @@ spec:
   extensions:
     - name: timescaledb
       version: "2.32.0"
+  # initdb lets only the owner connect to app; the role ingestion may connect too (ADR 0014).
+  permissions:
+    connect:
+      - name: ingestion
   # Staging tables of Ingestion.Api (ADR 0014). The role ingestion owns this schema
   # and has no rights elsewhere; a new schema grants nothing to PUBLIC.
   schemas:

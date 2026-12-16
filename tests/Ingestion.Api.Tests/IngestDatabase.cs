@@ -5,7 +5,7 @@ using Xunit;
 namespace TraceStock.Ingestion.Api.Tests;
 
 // PostgreSQL 18 in Docker, prepared as CloudNativePG prepares the cluster's database: a login
-// role ingestion that owns the schema ingest and nothing else (deploy/gitops/platform/data).
+// role ingestion that may connect and owns the schema ingest, and nothing else (deploy/gitops/platform/data).
 // Staging needs no TimescaleDB, so the official image is enough (ADR 0014, decision 7).
 public sealed class IngestDatabase : IAsyncLifetime
 {
@@ -31,6 +31,9 @@ public sealed class IngestDatabase : IAsyncLifetime
         Admin = NpgsqlDataSource.Create(_container.GetConnectionString());
         await ExecuteAsync($"CREATE ROLE ingestion LOGIN PASSWORD '{IngestionPassword}'");
         await ExecuteAsync("CREATE SCHEMA ingest AUTHORIZATION ingestion");
+        // As CloudNativePG's initdb leaves the database app: only roles granted CONNECT may connect.
+        await ExecuteAsync("REVOKE CONNECT ON DATABASE postgres FROM PUBLIC");
+        await ExecuteAsync("GRANT CONNECT ON DATABASE postgres TO ingestion");
     }
 
     public async ValueTask DisposeAsync()
