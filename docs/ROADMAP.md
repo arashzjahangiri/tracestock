@@ -73,7 +73,7 @@ Data and backtest (C7, S6, F1, F2, F4). The plan was approved on 2026-12-10: ten
 |---|---|---|---|
 | 1. Image builder for non-.NET services | ✅ rootless BuildKit; Python image built, scanned, signed (check run 48787228158) | `19a47b2` | 0011 |
 | 2. CloudNativePG + TimescaleDB, Strimzi Kafka | ✅ PostgreSQL 18 + TimescaleDB 2.32 (extension image), one KRaft broker; smoke tests passed on both machines, restart passed on the Windows desktop and the MacBook Pro 2011 with Kubuntu; +0.9 GiB used, 2.3 GiB requested | merge of `phase-2-task-2` | 0012 |
-| 3. F1 dataset and stock/lead-time generator | ✅ 1,067,371 raw rows, errors kept; seeded generator, tables hash pinned and equal across Python builds; Job 55 s, re-run 8 s (laptop check open) | first commit of `python/datasets` | 0013 |
+| 3. F1 dataset and stock/lead-time generator | ✅ 1,067,371 raw rows, errors kept; seeded generator, tables hash pinned and equal across Python builds; Job 55 s, re-run 8 s; same rows and hash on the MacBook Pro 2011 with Kubuntu (Job 4 min 5 s) after two fixes: the Job's sync wave (`a392bd0`) and the Polars compat runtime for CPUs without AVX2 (`742d5ab`) | first commit of `python/datasets` | 0013 |
 | 4. CSV/Excel connector | ⬜ | | |
 | 5. REST connector and mock ERP | ⬜ | | |
 | 6. Data-quality report | ⬜ | | |
