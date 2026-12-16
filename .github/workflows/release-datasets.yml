@@ -65,8 +65,10 @@ jobs:
         # A GITHUB_TOKEN push does not trigger workflows, so this cannot loop.
         run: |
           tag="${{ steps.tag.outputs.tag }}"
-          sed -i "s|\(image: .*/tracestock/$SERVICE:\).*|\1$tag|" "$JOB_MANIFEST"
-          grep -q "/tracestock/$SERVICE:$tag$" "$JOB_MANIFEST" || { echo "Tag not set in $JOB_MANIFEST"; exit 1; }
+          # The tag goes into the image and the Job's name: a new name makes Argo CD run a new Job.
+          sed -i -e "s|\(image: .*/tracestock/$SERVICE:\).*|\1$tag|" -e "s|^\(  name: f1-load-\).*|\1$tag|" "$JOB_MANIFEST"
+          grep -q "/tracestock/$SERVICE:$tag$" "$JOB_MANIFEST" && grep -q "^  name: f1-load-$tag$" "$JOB_MANIFEST" ||
+            { echo "Tag not set in $JOB_MANIFEST"; exit 1; }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -am "Deploy $SERVICE $tag"

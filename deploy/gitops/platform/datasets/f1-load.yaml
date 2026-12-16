@@ -1,5 +1,5 @@
 # F1 dataset load (ADR 0013): fetch UCI Online Retail II, load it raw, generate stock and lead
-# times. A Sync hook, so it runs again whenever this file changes, e.g. a new image tag.
+# times. The Job's name carries the image tag, so each release creates a new Job and prunes the old.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -14,14 +14,14 @@ spec:
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: f1-load
+  # The release-datasets workflow sets the suffix to the image tag below.
+  name: f1-load-sha-dc3b8b0-r1
   annotations:
-    argocd.argoproj.io/hook: Sync
-    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
     argocd.argoproj.io/sync-wave: "1"
 spec:
   backoffLimit: 1
   activeDeadlineSeconds: 1800
+  # No ttlSecondsAfterFinished: Argo CD would see the deleted Job as missing and create it again.
   template:
     spec:
       restartPolicy: Never
