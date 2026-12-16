@@ -56,6 +56,6 @@ The tasks run in this order, because each one needs the one before it. Every tas
 - `up.ps1` has not yet been tested on Kubuntu with a missing image, nor with `-Recreate` on an empty Harbor (ADR 0010).
 - Memory on the 8 GB server: after task 2 all pods use about 3.6 GiB, and the new data pods alone request about 2.3 GiB (ADR 0012). Re-measure requests, not only usage, before the server move.
 - The longer leader leases (ADR 0012) are verified only on the Windows desktop, where the problem never appeared. Repeat the restart test on the Ubuntu laptop.
-- `images.ps1` fails right after a restart because Harbor is not ready yet (laptop: `curl` exit 35, desktop: HTTP 503). It needs a retry. Separate change.
+- ✅ Resolved 2026-12-16: `images.ps1` failed right after a restart because Harbor was not ready yet (laptop: `curl` exit 35, desktop: HTTP 503). Its Harbor check now retries for up to 3 minutes; a restart on the desktop finished in 1 min 31 s in one run. The TLS case (exit 35) is still to confirm on the laptop.
 - After a restart, `root` kept reporting `buildkit` as Progressing for over 10 minutes although `buildkit` was Healthy; only restarting the Argo CD application controller cleared it. Cause not found yet. Separate change.
 - `up.ps1` cannot heal a missing image by itself: `root` stays Degraded while `ingestion-api` cannot pull, and `Wait-Apps -PlatformOnly` does not skip `root`, so `images.ps1` is never reached. Running `images.ps1` by hand fixed it (1 min 6 s). Separate change.

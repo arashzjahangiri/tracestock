@@ -36,11 +36,14 @@ function Get-DeployedImages {
 
 # The tracestock project is public (pull is anonymous), so the check needs no secret. Only 404
 # means "missing"; any other failure stops, so a Harbor that is still starting never triggers a build.
+# Right after a restart Harbor answers 503 or fails TLS for a while: curl retries those for up to
+# 3 minutes (--retry-all-errors covers the TLS failure; a 404 is never retried without --fail).
 function Get-Artifact([string]$Repository, [string]$Reference) {
     $project, $name = $Repository -split '/', 2
     $path = "/api/v2.0/projects/$project/repositories/$([uri]::EscapeDataString($name))/artifacts/${Reference}?with_scan_overview=true&with_accessory=true"
     $body = Join-Path $TraceStockHome 'harbor-artifact.json'
     $code = Invoke-Native curl @('-s', '-k', '-o', $body, '-w', '%{http_code}',
+        '--retry', '60', '--retry-delay', '3', '--retry-max-time', '180', '--retry-all-errors',
         '--resolve', 'harbor.localhost:9443:127.0.0.1', "https://harbor.localhost:9443$path")
     switch ("$code") {
         '200' { Get-Content $body -Raw | ConvertFrom-Json }
