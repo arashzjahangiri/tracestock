@@ -15,7 +15,7 @@ apiVersion: batch/v1
 kind: Job
 metadata:
   # The release-datasets workflow sets the suffix to the image tag below.
-  name: f1-load-sha-43d6a93-r2
+  name: f1-load-sha-742d5ab-r3
 # No sync wave: the Job must be applied with f1-cache. local-path binds a claim only when a pod
 # uses it, so a later wave would wait forever for the claim to become healthy on a new cluster.
 spec:
@@ -35,7 +35,7 @@ spec:
       containers:
         - name: load
           # The release-datasets workflow updates this tag.
-          image: harbor.localhost:9443/tracestock/datasets:sha-43d6a93-r2
+          image: harbor.localhost:9443/tracestock/datasets:sha-742d5ab-r3
           env:
             - name: DATABASE_URL
               valueFrom:
