@@ -9,7 +9,7 @@ Status: ✅ done · 🟡 in progress · ⬜ not started
 | Phase | Weeks | Theme | Scope | Features | Status |
 |---|---|---|---|---|---|
 | P1 | 1–3 | Platform | k3d, Argo CD, Harbor, GitHub Actions + ARC, observability stack | base for C8 | ✅ 2026-12-09 |
-| P2 | 4–6 | Data and backtest | Customer A import, connectors, data-quality report, forecast, backtest | C7 S6 F1 F2 F4 | ⬜ next ([plan](plans/phase-2.md)) |
+| P2 | 4–6 | Data and backtest | Customer A import, connectors, data-quality report, forecast, backtest | C7 S6 F1 F2 F4 | 🟡 in progress, 3 of 10 tasks done ([plan](plans/phase-2.md)) |
 | P3 | 7–9 | Agents | Four agents, MCP tools, event store, evidence bundle, end-to-end trace | C1 C2 C3 C8 | ⬜ |
 | P4 | 10–11 | RAG and UI | RAG over contracts, planner UI with approval, Keycloak tenancy | C4 C5 F5 | ⬜ |
 | P5 | 12–13 | Evals and safety | Eval suite as CI gate, LLM-as-judge, guardrails | C6 S2 S3 S4 | ⬜ |
@@ -29,7 +29,7 @@ Status: ✅ done · 🟡 in progress · ⬜ not started
 | C6 | Eval suite as a CI gate | CI stops the release when the score is below the limit | P5 | ⬜ | |
 | C7 | Backtesting with KPIs against a simple reorder rule | Report shows stock-out rate, inventory cost, acceptance rate | P2 | ⬜ | |
 | C8 | End-to-end observability | One trace goes from the Kafka event to the approved PO | P3 | 🟡 | Base done in P1: OTel Collector, Tempo, Loki, Prometheus; `/hello` trace found by `demo.ps1` |
-| L1 | 10 or more ADRs | Each tool choice has an ADR in the repo | P8 | 🟡 | 11 ADRs in [docs/adr](adr) |
+| L1 | 10 or more ADRs | Each tool choice has an ADR in the repo | P8 | 🟡 | 13 ADRs in [docs/adr](adr) |
 | L2 | Agent golden path (template) | A new agent is added in one hour from the template | P7 | ⬜ | |
 | L3 | AI engineering standard | Prompt review, eval limits and model release rules are written | P8 | ⬜ | |
 | L4 | Cost and latency budget per proposal | Grafana alerts fire when a budget is exceeded | P6 | ⬜ | |
@@ -41,7 +41,7 @@ Status: ✅ done · 🟡 in progress · ⬜ not started
 | S4 | Guardrails: prompt injection, tool permissions, PII masking | Attack test set passes; no PII in logs | P5 | ⬜ | |
 | S5 | Model routing and caching | Small and large models are routed by task; cache hit rate is shown | P6 | ⬜ | |
 | S6 | Python AI layer (evals, forecasting, fine-tuning) | All three run as Python packages with pytest | P2 | ⬜ | |
-| F1 | Customer A: UCI Online Retail II dataset | Raw data loads with its errors kept for the import tests | P2 | ⬜ | |
+| F1 | Customer A: UCI Online Retail II dataset | Raw data loads with its errors kept for the import tests | P2 | ✅ | 1,067,371 rows in `raw.online_retail_ii`, errors kept; seeded stock and lead times ([ADR 0013](adr/0013-python-services-and-the-f1-dataset.md)) |
 | F2 | Connectors: CSV/Excel, REST, mock ERP (Dynamics, SAP formats) | Each connector has integration tests with Testcontainers | P2 | ⬜ | `src/Ingestion.Api` skeleton exists |
 | F3 | Config-driven onboarding | A new customer runs in one day with config only | P7 | ⬜ | |
 | F4 | Data-quality report at import | Report lists missing, wrong and duplicate values | P2 | ⬜ | |
