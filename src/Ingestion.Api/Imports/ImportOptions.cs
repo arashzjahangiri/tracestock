@@ -11,6 +11,11 @@ internal sealed class ImportOptions
 
     public long MaxUploadBytes { get; set; } = 256L * 1024 * 1024;
 
+    // How long the database may take to finish one COPY, after the last row is sent. Npgsql's
+    // default, the 30 s command timeout, was too short for the F1 workbook's million rows on the
+    // MacBook Pro 2011's disk.
+    public TimeSpan CopyTimeout { get; set; } = TimeSpan.FromMinutes(15);
+
     public Dictionary<string, ImportProfile> Profiles { get; set; } = new(StringComparer.Ordinal);
 }
 

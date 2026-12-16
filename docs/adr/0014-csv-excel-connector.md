@@ -65,6 +65,7 @@ These follow from the decisions; they are not separate choices.
 
 Measured on 2026-12-16 on the MacBook Pro 2011 with Kubuntu:
 
-- 20 tests pass: 14 unit tests (7 s, no Docker) and 6 integration tests against `postgres:18` in Testcontainers, among them a real rotation: the role's password changes in PostgreSQL and in the fake Secret, the pool is cleared, and the next import succeeds with the new password.
+- 21 tests pass: 14 unit tests (7 s, no Docker) and 7 integration tests against `postgres:18` in Testcontainers, among them a real rotation: the role's password changes in PostgreSQL and in the fake Secret, the pool is cleared, and the next import succeeds with the new password.
 - The F1 workbook (45.6 MB, larger than Kestrel's default limit) uploaded in 2.1 s through `online-retail-ii`, Release build against `postgres:18`: 1,067,371 rows staged in 105 s, split 525,461 / 541,910 between the two sheets, with 243,007 rows without customer and 19,494 cancellations, the same counts as the F1 raw load (ADR 0013). The service's memory peaked at 133 MB, under the pod's 256 Mi limit; `ingest.sales_row` takes 222 MB.
+- In the cluster on the same machine, the first F1 upload failed after 2 minutes: every row was sent, then Npgsql stopped waiting for PostgreSQL to finish the `COPY` after its default 30 s command timeout (`TimeoutException`; PostgreSQL logged "unexpected EOF on client connection with an open transaction", and its next checkpoint needed 14 s to sync 15 buffers). The transaction rolled back, leaving no rows. The staging transaction now runs as explicit `BEGIN` … `COMMIT` with every step under `Imports:CopyTimeout` (15 minutes), and a test checks that a failure after rows were sent leaves none and the next import still works.
 

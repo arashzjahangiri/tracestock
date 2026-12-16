@@ -83,6 +83,24 @@ public sealed class ImportEndpointTests(IngestDatabase database) : IClassFixture
     }
 
     [Fact]
+    public async Task AFailureAfterRowsWereSent_RollsThemBackAndTheNextImportWorks()
+    {
+        await using var app = await StartAsync();
+        // The first sheet's rows are sent before the reader finds that the second sheet is missing.
+        var workbook = TestWorkbook.Create(
+            ("Year 2009-2010", [RetailHeaders, ["489434", "85048", "BALL", 12, new DateTime(2009, 12, 1), 6.95, 13085, "United Kingdom"]]));
+
+        var response = await UploadAsync(app.Client, "online-retail-ii", "only-one-year.xlsx", workbook);
+        var failed = await WaitForAsync(app.Client, (await response.Content.ReadFromJsonAsync<ImportBatch>(Cancel))!.Id);
+
+        Assert.Equal("failed", failed.Status);
+        Assert.Equal("The workbook has no sheet 'Year 2010-2011'.", failed.Error);
+        Assert.Equal(0L, await database.ScalarAsync<long>("SELECT count(*) FROM ingest.sales_row WHERE batch_id = $1", failed.Id));
+        var csv = "order_id,sku,description,quantity,ordered_at,unit_price,customer_id,country\n1,A,,1,,,,\n"u8.ToArray();
+        Assert.Equal("succeeded", (await UploadAndWaitAsync(app.Client, csv)).Status);
+    }
+
+    [Fact]
     public async Task UnknownProfileOrMissingFile_IsRejectedAtOnce()
     {
         await using var app = await StartAsync();

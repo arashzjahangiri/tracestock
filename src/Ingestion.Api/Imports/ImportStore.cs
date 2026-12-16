@@ -20,7 +20,7 @@ internal sealed record ImportBatch(
     DateTimeOffset? FinishedAt);
 
 // The rows of ingest.import_batch and the staging tables.
-internal sealed class ImportStore(NpgsqlDataSource dataSource, IOptions<DatabaseOptions> database)
+internal sealed class ImportStore(NpgsqlDataSource dataSource, IOptions<DatabaseOptions> database, IOptions<ImportOptions> imports)
 {
     private TimeSpan RetryDelay => database.Value.PasswordRefreshInterval;
 
@@ -75,17 +75,21 @@ internal sealed class ImportStore(NpgsqlDataSource dataSource, IOptions<Database
     }
 
     // Writes every row with binary COPY and marks the batch succeeded, in one transaction:
-    // a failure leaves no rows of the batch behind.
+    // a failure leaves no rows of the batch behind. BEGIN and COMMIT are plain commands so that
+    // every step, the final flush to disk included, gets the long CopyTimeout; Npgsql rolls an
+    // open transaction back when the connection goes back to the pool.
     public async Task<long> StageAsync(Guid id, ImportKind kind, IEnumerable<StagedRow> rows, CancellationToken cancellationToken)
     {
+        var timeout = imports.Value.CopyTimeout;
         await using var connection = await dataSource.OpenWithRetryAsync(RetryDelay, cancellationToken);
-        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        await ExecuteAsync(connection, "BEGIN", timeout, cancellationToken);
 
         long count;
         var columns = string.Join(", ", kind.Fields);
         await using (var writer = await connection.BeginBinaryImportAsync(
             $"COPY {kind.Table} (batch_id, source_sheet, source_row, {columns}) FROM STDIN (FORMAT BINARY)", cancellationToken))
         {
+            writer.Timeout = timeout;
             foreach (var row in rows)
             {
                 await writer.StartRowAsync(cancellationToken);
@@ -111,15 +115,22 @@ internal sealed class ImportStore(NpgsqlDataSource dataSource, IOptions<Database
         await using (var command = new NpgsqlCommand("""
             UPDATE ingest.import_batch SET status = 'succeeded', row_count = $2, error = NULL, finished_at = now()
             WHERE id = $1
-            """, connection, transaction))
+            """, connection))
         {
+            command.CommandTimeout = (int)timeout.TotalSeconds;
             command.Parameters.Add(new NpgsqlParameter { Value = id });
             command.Parameters.Add(new NpgsqlParameter { Value = count });
             await command.ExecuteNonQueryAsync(cancellationToken);
         }
 
-        await transaction.CommitAsync(cancellationToken);
+        await ExecuteAsync(connection, "COMMIT", timeout, cancellationToken);
         return count;
+    }
+
+    private static async Task ExecuteAsync(NpgsqlConnection connection, string sql, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand(sql, connection) { CommandTimeout = (int)timeout.TotalSeconds };
+        await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
     public async Task MarkFailedAsync(Guid id, string error, CancellationToken cancellationToken)
