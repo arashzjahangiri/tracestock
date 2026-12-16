@@ -16,8 +16,8 @@ kind: Job
 metadata:
   # The release-datasets workflow sets the suffix to the image tag below.
   name: f1-load-sha-43d6a93-r2
-  annotations:
-    argocd.argoproj.io/sync-wave: "1"
+# No sync wave: the Job must be applied with f1-cache. local-path binds a claim only when a pod
+# uses it, so a later wave would wait forever for the claim to become healthy on a new cluster.
 spec:
   backoffLimit: 1
   activeDeadlineSeconds: 1800
