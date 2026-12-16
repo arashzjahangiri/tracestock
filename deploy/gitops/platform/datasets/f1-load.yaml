@@ -35,7 +35,7 @@ spec:
       containers:
         - name: load
           # The release-datasets workflow updates this tag.
-          image: harbor.localhost:9443/tracestock/datasets:bootstrap
+          image: harbor.localhost:9443/tracestock/datasets:sha-dc3b8b0-r1
           env:
             - name: DATABASE_URL
               valueFrom:
