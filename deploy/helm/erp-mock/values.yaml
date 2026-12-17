@@ -1,7 +1,7 @@
 image:
   repository: harbor.localhost:9443/tracestock/erp-mock
   # The CI release workflow sets this tag; until its first run there is no image.
-  tag: none
+  tag: sha-06e2821-r17
 
 replicas: 1
 
