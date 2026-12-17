@@ -1,6 +1,6 @@
 # 16. The data-quality report checks each import in SQL and keeps the accepted rows typed
 
-- Status: Accepted (decisions approved on 2026-12-17; results are added when task 6 ends)
+- Status: Accepted (decisions approved on 2026-12-17; results added the same day)
 - Date: 2026-12-17
 - Related: [ADR 0013](0013-python-services-and-the-f1-dataset.md), [ADR 0014](0014-csv-excel-connector.md), [ADR 0015](0015-rest-connector-and-mock-erp.md), [Phase 2 plan](../plans/phase-2.md) (task 6, feature F4)
 
@@ -58,3 +58,30 @@ These follow from the decisions; they are not separate choices.
 - `ingest.quality_issue` grows with the data's problems: roughly 330,000 rows for F1 (243,007 missing customers, about 80,000 duplicates, 4,382 missing descriptions and a few others).
 - A new file profile must name its formats; an import with a wrong format declared reports every value as wrong, which shows the mistake at once.
 - Task 7 reads `ingest.sales_line` and never the staged text.
+
+## Results
+
+Measured on 2026-12-17 on the Windows laptop, which now runs the cluster:
+
+- 63 tests pass in Ingestion.Api, 15 of them with PostgreSQL in Testcontainers; 38 are new: 34 for the formats and the time-zone check, and 4 with PostgreSQL. GitHub's `dotnet.yml` and the release passed for `8c7a05c`, the release being the first one built by the runner on the Windows cluster (`sha-8c7a05c-r18`).
+- The F1 test imported the whole workbook (`online_retail_II.xlsx`, SHA-256 of its zip `572e3627…e67bfb`) in Testcontainers and passed in 4 min 49 s.
+- Through the deployed service, the F1 workbook was staged and checked in 65 s, with this report:
+
+  | | Rows |
+  |---|---|
+  | Read | 1,067,371 |
+  | Accepted | 1,033,036: 1,013,926 sales, 19,104 cancellations, 6 adjustments |
+  | With an error | 34,335, all `duplicate` |
+  | With a warning | 243,007 |
+
+  | Rule | Field | Severity | Issues |
+  |---|---|---|---|
+  | `missing_value` | `customer_id` | warning | 243,007 |
+  | `duplicate` | `row` | error | 34,335 |
+  | `missing_value` | `description` | warning | 4,382 |
+  | `negative_quantity` | `quantity` | warning | 3,457 |
+  | `untrimmed_value` | `sku` | warning | 1 |
+
+- The counts match ADR 0013's: missing customers, missing descriptions, exact duplicates, the one untrimmed stock code and the 6 adjustments. No value is in a wrong format. 390 of the 19,494 cancellations are duplicates, so 19,104 are accepted.
+- Two estimates in this ADR were too high. The duplicates are 34,335, not about 80,000: the 45,046 rows of invoices found in both sheets are mostly not exact copies, so only identical rows count. That makes 285,182 issue rows, not about 330,000.
+- The check found 3,457 negative quantities on invoices that are not cancellations, which ADR 0013 did not list. They are kept, with a warning; demand leaves them out by the rule of ADR 0013 (positive quantities only).
