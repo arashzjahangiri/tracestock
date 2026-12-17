@@ -21,6 +21,22 @@ database:
 
 uploadSpace: 1Gi
 
+# ERPs to pull from (ADR 0015), each as Imports:Sources:<name>. Logins come from loginSecret:
+# keys bc-client-id and bc-client-secret for BusinessCentral, sap-user and sap-password for
+# SapSalesOrders. Both point at the mock ERP and its test-only Secret, in this namespace.
+sources:
+  dynamics:
+    type: BusinessCentral
+    baseUrl: http://erp-mock
+    tokenUrl: http://erp-mock/tracestock-test/oauth2/v2.0/token
+    tenant: tracestock-test
+    companyId: 7a6ad5f9-5c74-4d7c-9f34-1f2b8d0e0c15
+    loginSecret: erp-mock-logins
+  sap:
+    type: SapSalesOrders
+    baseUrl: http://erp-mock
+    loginSecret: erp-mock-logins
+
 resources:
   requests:
     cpu: 50m

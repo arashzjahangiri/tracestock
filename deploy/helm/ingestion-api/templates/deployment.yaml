@@ -45,6 +45,34 @@ spec:
               value: {{ .Values.database.passwordSecret.name | quote }}
             - name: Imports__Directory
               value: /tmp/imports
+            {{- range $name, $source := .Values.sources }}
+            {{- $prefix := printf "Imports__Sources__%s__" $name }}
+            - name: {{ $prefix }}Type
+              value: {{ $source.type | quote }}
+            - name: {{ $prefix }}BaseUrl
+              value: {{ $source.baseUrl | quote }}
+            {{- if eq $source.type "BusinessCentral" }}
+            - name: {{ $prefix }}TokenUrl
+              value: {{ $source.tokenUrl | quote }}
+            - name: {{ $prefix }}Tenant
+              value: {{ $source.tenant | quote }}
+            - name: {{ $prefix }}CompanyId
+              value: {{ $source.companyId | quote }}
+            - name: {{ $prefix }}ClientId
+              valueFrom:
+                secretKeyRef: { name: {{ $source.loginSecret }}, key: bc-client-id }
+            - name: {{ $prefix }}ClientSecret
+              valueFrom:
+                secretKeyRef: { name: {{ $source.loginSecret }}, key: bc-client-secret }
+            {{- else }}
+            - name: {{ $prefix }}User
+              valueFrom:
+                secretKeyRef: { name: {{ $source.loginSecret }}, key: sap-user }
+            - name: {{ $prefix }}Password
+              valueFrom:
+                secretKeyRef: { name: {{ $source.loginSecret }}, key: sap-password }
+            {{- end }}
+            {{- end }}
           readinessProbe:
             httpGet:
               path: /health
