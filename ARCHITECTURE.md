@@ -480,6 +480,7 @@ Each tool choice gets an ADR in `docs/adr/`. Accepted so far:
 | [0014](docs/adr/0014-csv-excel-connector.md) | The CSV/Excel connector stages rows as text through an asynchronous import |
 | [0015](docs/adr/0015-rest-connector-and-mock-erp.md) | The REST connector pulls ERP sales incrementally, against a mock ERP |
 | [0016](docs/adr/0016-data-quality-report.md) | The data-quality report checks each import in SQL and keeps the accepted rows typed |
+| [0017](docs/adr/0017-daily-sales-and-stock-events.md) | Ingestion publishes daily sales and stock per store and SKU to Kafka through an outbox |
 
 These decisions are open and need an ADR first:
 
