@@ -11,4 +11,4 @@ Tests: `uv run pytest` in `python/`.
 
 ## Dataset licence
 
-Online Retail II is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Citation: Chen, D. (2012). Online Retail II [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C5CG6D. The data is downloaded at run time and never stored in this repository.
+Online Retail II is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Citation: Chen, D. (2012). Online Retail II [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C5CG6D. The data is downloaded at run time; the only copy in this repository is the 688-row sample of the mock ERP, `src/Erp.Mock/Data` (ADR 0015).

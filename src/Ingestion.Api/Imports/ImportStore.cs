@@ -10,8 +10,8 @@ internal sealed record ImportBatch(
     string Profile,
     string Kind,
     string FileName,
-    string FileSha256,
-    long FileBytes,
+    string? FileSha256,
+    long? FileBytes,
     string Status,
     long? RowCount,
     string? Error,
@@ -24,7 +24,7 @@ internal sealed class ImportStore(NpgsqlDataSource dataSource, IOptions<Database
 {
     private TimeSpan RetryDelay => database.Value.PasswordRefreshInterval;
 
-    public async Task CreateAsync(Guid id, string profile, string kind, string fileName, string sha256, long bytes, CancellationToken cancellationToken)
+    public async Task CreateAsync(Guid id, string profile, string kind, string fileName, string? sha256, long? bytes, CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenWithRetryAsync(RetryDelay, cancellationToken);
         await using var command = new NpgsqlCommand("""
@@ -35,8 +35,8 @@ internal sealed class ImportStore(NpgsqlDataSource dataSource, IOptions<Database
         command.Parameters.Add(new NpgsqlParameter { Value = profile });
         command.Parameters.Add(new NpgsqlParameter { Value = kind });
         command.Parameters.Add(new NpgsqlParameter { Value = fileName });
-        command.Parameters.Add(new NpgsqlParameter { Value = sha256 });
-        command.Parameters.Add(new NpgsqlParameter { Value = bytes });
+        command.Parameters.Add(new NpgsqlParameter { Value = (object?)sha256 ?? DBNull.Value, NpgsqlDbType = NpgsqlDbType.Text });
+        command.Parameters.Add(new NpgsqlParameter { Value = (object?)bytes ?? DBNull.Value, NpgsqlDbType = NpgsqlDbType.Bigint });
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
@@ -56,8 +56,9 @@ internal sealed class ImportStore(NpgsqlDataSource dataSource, IOptions<Database
         }
 
         return new ImportBatch(
-            reader.GetGuid(0), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.GetString(4),
-            reader.GetInt64(5), reader.GetString(6),
+            reader.GetGuid(0), reader.GetString(1), reader.GetString(2), reader.GetString(3),
+            reader.IsDBNull(4) ? null : reader.GetString(4),
+            reader.IsDBNull(5) ? null : reader.GetInt64(5), reader.GetString(6),
             reader.IsDBNull(7) ? null : reader.GetInt64(7),
             reader.IsDBNull(8) ? null : reader.GetString(8),
             reader.GetFieldValue<DateTimeOffset>(9),
@@ -78,7 +79,12 @@ internal sealed class ImportStore(NpgsqlDataSource dataSource, IOptions<Database
     // a failure leaves no rows of the batch behind. BEGIN and COMMIT are plain commands so that
     // every step, the final flush to disk included, gets the long CopyTimeout; Npgsql rolls an
     // open transaction back when the connection goes back to the pool.
-    public async Task<long> StageAsync(Guid id, ImportKind kind, IEnumerable<StagedRow> rows, CancellationToken cancellationToken)
+    public async Task<long> StageAsync(
+        Guid id,
+        ImportKind kind,
+        IAsyncEnumerable<StagedRow> rows,
+        Func<NpgsqlConnection, CancellationToken, Task>? beforeCommit,
+        CancellationToken cancellationToken)
     {
         var timeout = imports.Value.CopyTimeout;
         await using var connection = await dataSource.OpenWithRetryAsync(RetryDelay, cancellationToken);
@@ -90,7 +96,7 @@ internal sealed class ImportStore(NpgsqlDataSource dataSource, IOptions<Database
             $"COPY {kind.Table} (batch_id, source_sheet, source_row, {columns}) FROM STDIN (FORMAT BINARY)", cancellationToken))
         {
             writer.Timeout = timeout;
-            foreach (var row in rows)
+            await foreach (var row in rows.WithCancellation(cancellationToken))
             {
                 await writer.StartRowAsync(cancellationToken);
                 await writer.WriteAsync(id, NpgsqlDbType.Uuid, cancellationToken);
@@ -124,6 +130,11 @@ internal sealed class ImportStore(NpgsqlDataSource dataSource, IOptions<Database
             await command.ExecuteNonQueryAsync(cancellationToken);
         }
 
+        if (beforeCommit is not null)
+        {
+            await beforeCommit(connection, cancellationToken);
+        }
+
         await ExecuteAsync(connection, "COMMIT", timeout, cancellationToken);
         return count;
     }
@@ -142,6 +153,48 @@ internal sealed class ImportStore(NpgsqlDataSource dataSource, IOptions<Database
         command.Parameters.Add(new NpgsqlParameter { Value = id });
         command.Parameters.Add(new NpgsqlParameter { Value = error });
         await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    public async Task<DateTimeOffset?> GetWatermarkAsync(string source, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenWithRetryAsync(RetryDelay, cancellationToken);
+        await using var command = new NpgsqlCommand(
+            "SELECT changed_after FROM ingest.source_watermark WHERE source = $1", connection);
+        command.Parameters.Add(new NpgsqlParameter { Value = source });
+        return await command.ExecuteScalarAsync(cancellationToken) is DateTime at ? new DateTimeOffset(at, TimeSpan.Zero) : null;
+    }
+
+    // Inside the staging transaction of a pull: records what was read and moves the watermark
+    // forward, never back (ADR 0015).
+    public static async Task RecordPullAsync(
+        NpgsqlConnection connection, Guid id, string source, string firstUrl, string sha256, long bytes, DateTimeOffset? latestChange,
+        CancellationToken cancellationToken)
+    {
+        await using (var batch = new NpgsqlCommand(
+            "UPDATE ingest.import_batch SET file_name = $2, file_sha256 = $3, file_bytes = $4 WHERE id = $1", connection))
+        {
+            batch.Parameters.Add(new NpgsqlParameter { Value = id });
+            batch.Parameters.Add(new NpgsqlParameter { Value = firstUrl });
+            batch.Parameters.Add(new NpgsqlParameter { Value = sha256 });
+            batch.Parameters.Add(new NpgsqlParameter { Value = bytes });
+            await batch.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        if (latestChange is not { } at)
+        {
+            return;
+        }
+
+        await using var watermark = new NpgsqlCommand("""
+            INSERT INTO ingest.source_watermark (source, changed_after, batch_id) VALUES ($1, $2, $3)
+            ON CONFLICT (source) DO UPDATE
+            SET changed_after = excluded.changed_after, batch_id = excluded.batch_id, updated_at = clock_timestamp()
+            WHERE ingest.source_watermark.changed_after < excluded.changed_after
+            """, connection);
+        watermark.Parameters.Add(new NpgsqlParameter { Value = source });
+        watermark.Parameters.Add(new NpgsqlParameter { Value = at.UtcDateTime, NpgsqlDbType = NpgsqlDbType.TimestampTz });
+        watermark.Parameters.Add(new NpgsqlParameter { Value = id });
+        await watermark.ExecuteNonQueryAsync(cancellationToken);
     }
 
     // At start: the files of unfinished batches were on the old pod's emptyDir and are gone.

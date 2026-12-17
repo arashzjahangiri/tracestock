@@ -1,3 +1,5 @@
+using TraceStock.Ingestion.Api.Sources;
+
 namespace TraceStock.Ingestion.Api.Imports;
 
 // Configuration section "Imports": where uploads wait, how large they may be, and the named
@@ -17,6 +19,9 @@ internal sealed class ImportOptions
     public TimeSpan CopyTimeout { get; set; } = TimeSpan.FromMinutes(15);
 
     public Dictionary<string, ImportProfile> Profiles { get; set; } = new(StringComparer.Ordinal);
+
+    // ERPs to pull from (ADR 0015); each pull stages sales lines.
+    public Dictionary<string, SourceOptions> Sources { get; set; } = new(StringComparer.Ordinal);
 }
 
 internal enum FileFormat

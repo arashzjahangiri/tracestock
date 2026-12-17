@@ -478,6 +478,7 @@ Each tool choice gets an ADR in `docs/adr/`. Accepted so far:
 | [0012](docs/adr/0012-data-platform-cloudnativepg-and-strimzi.md) | CloudNativePG with TimescaleDB and Strimzi Kafka run the data platform |
 | [0013](docs/adr/0013-python-services-and-the-f1-dataset.md) | Python services as signed images; the F1 dataset loads through a Job |
 | [0014](docs/adr/0014-csv-excel-connector.md) | The CSV/Excel connector stages rows as text through an asynchronous import |
+| [0015](docs/adr/0015-rest-connector-and-mock-erp.md) | The REST connector pulls ERP sales incrementally, against a mock ERP |
 
 These decisions are open and need an ADR first:
 

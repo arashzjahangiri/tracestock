@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <RootNamespace>TraceStock.Erp.Mock</RootNamespace>
+    <!-- Same image path as Ingestion.Api: chiseled, non-root, no Dockerfile (ADR 0009). -->
+    <ContainerRepository>tracestock/erp-mock</ContainerRepository>
+    <ContainerFamily>noble-chiseled</ContainerFamily>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Sylvan.Data.Csv" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Data\online-retail-ii-sample.csv" LogicalName="online-retail-ii-sample.csv" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ServiceDefaults\ServiceDefaults.csproj" />
+  </ItemGroup>
+
+</Project>

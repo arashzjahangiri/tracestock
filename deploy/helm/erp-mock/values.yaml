@@ -1,0 +1,20 @@
+image:
+  repository: harbor.localhost:9443/tracestock/erp-mock
+  # The CI release workflow sets this tag; until its first run there is no image.
+  tag: none
+
+replicas: 1
+
+ingress:
+  host: erp-mock.localhost
+
+otel:
+  endpoint: http://otel-collector.observability:4318
+  serviceName: erp-mock
+
+resources:
+  requests:
+    cpu: 20m
+    memory: 64Mi
+  limits:
+    memory: 160Mi

@@ -3,12 +3,21 @@ using System.Threading.Channels;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using TraceStock.Ingestion.Api.Database;
+using TraceStock.Ingestion.Api.Sources;
 
 namespace TraceStock.Ingestion.Api.Imports;
 
-// An accepted upload waiting for the worker. Parent is the request that queued it, so the
-// import's own trace links back to it (ADR 0014, design details).
-internal sealed record QueuedImport(Guid Id, string Path, ImportProfile Profile, ImportKind Kind, ActivityContext Parent);
+// An accepted import waiting for the worker: an uploaded file with its profile (ADR 0014), or a
+// pull from a configured ERP source (ADR 0015). Parent is the request that queued it, so the
+// import's own trace links back to it.
+internal sealed record QueuedImport(Guid Id, ImportKind Kind, ActivityContext Parent)
+{
+    public string? Path { get; init; }
+
+    public ImportProfile? Profile { get; init; }
+
+    public string? Source { get; init; }
+}
 
 internal sealed class ImportQueue
 {
@@ -41,6 +50,8 @@ internal sealed class ImportWorker(
     ImportQueue queue,
     ImportStore store,
     Migrator migrator,
+    IHttpClientFactory httpClients,
+    IOptions<ImportOptions> imports,
     IOptions<DatabaseOptions> database,
     ILogger<ImportWorker> logger) : BackgroundService
 {
@@ -86,27 +97,56 @@ internal sealed class ImportWorker(
             ActivityKind.Internal, parentContext: default, links: [new ActivityLink(import.Parent)], name: "import");
         activity?.SetTag("tracestock.import.id", import.Id);
         activity?.SetTag("tracestock.import.kind", import.Kind.Name);
+        if (import.Source is not null)
+        {
+            activity?.SetTag("tracestock.import.source", import.Source);
+        }
+
         try
         {
             await store.MarkRunningAsync(import.Id, stoppingToken);
-            var rows = await store.StageAsync(
-                import.Id, import.Kind, FileRowReader.Read(import.Path, import.Profile, import.Kind), stoppingToken);
+            var rows = import.Source is { } source
+                ? await PullAsync(import, source, stoppingToken)
+                : await store.StageAsync(
+                    import.Id, import.Kind, FileRowReader.Read(import.Path!, import.Profile!, import.Kind).ToAsyncEnumerable(),
+                    beforeCommit: null, stoppingToken);
             activity?.SetTag("tracestock.import.rows", rows);
             LogStaged(import.Id, rows);
         }
         catch (Exception e) when (e is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
         {
-            // A file that does not match its profile is the caller's to fix, so its message is
-            // shown as it is. Anything else is logged with its stack and named by its type.
-            var error = e is ImportFileException ? e.Message : $"{e.GetType().Name}: {e.Message}";
+            // A file that does not match its profile, or a source that answers badly, is the
+            // caller's to fix, so its message is shown as it is. Anything else is logged with its
+            // stack and named by its type.
+            var error = e is ImportFileException or SourceException ? e.Message : $"{e.GetType().Name}: {e.Message}";
             activity?.SetStatus(ActivityStatusCode.Error, error);
             LogFailed(e, import.Id);
             await store.MarkFailedAsync(import.Id, error, CancellationToken.None);
         }
         finally
         {
-            File.Delete(import.Path);
+            if (import.Path is not null)
+            {
+                File.Delete(import.Path);
+            }
         }
+    }
+
+    // Asks the source only for documents changed after its watermark, and moves the watermark in
+    // the transaction that stages the rows (ADR 0015).
+    private async Task<long> PullAsync(QueuedImport import, string source, CancellationToken stoppingToken)
+    {
+        var settings = imports.Value.Sources[source];
+        var reader = SourceReader.Create(httpClients.CreateClient(SourceHttp.ClientName), settings);
+        var after = await store.GetWatermarkAsync(source, stoppingToken);
+        using var record = new PullRecord();
+        return await store.StageAsync(
+            import.Id,
+            import.Kind,
+            reader.ReadAsync(after, record, stoppingToken),
+            (connection, cancellationToken) => ImportStore.RecordPullAsync(
+                connection, import.Id, source, record.FirstUrl, record.Sha256(), record.Bytes, record.LatestChange, cancellationToken),
+            stoppingToken);
     }
 
     private static readonly Action<ILogger, Exception?> NotReady = LoggerMessage.Define(

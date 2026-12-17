@@ -6,7 +6,7 @@ internal sealed record ImportKind(string Name, string Table, IReadOnlyList<strin
 {
     public static ImportKind Sales { get; } = new("sales", "ingest.sales_row",
     [
-        "order_id", "sku", "description", "quantity", "ordered_at", "unit_price", "customer_id", "country",
+        "order_id", "sku", "description", "quantity", "ordered_at", "unit_price", "customer_id", "country", "net_amount",
     ]);
 
     public static IReadOnlyList<ImportKind> All { get; } = [Sales];

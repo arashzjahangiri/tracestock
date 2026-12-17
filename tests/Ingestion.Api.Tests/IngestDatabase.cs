@@ -9,6 +9,8 @@ namespace TraceStock.Ingestion.Api.Tests;
 // Staging needs no TimescaleDB, so the official image is enough (ADR 0014, decision 7).
 public sealed class IngestDatabase : IAsyncLifetime
 {
+    public const string Collection = "ingest database";
+
     public const string Image = "postgres:18@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1";
 
     private readonly PostgreSqlContainer _container = new PostgreSqlBuilder(Image).Build();
@@ -72,3 +74,8 @@ public sealed class IngestDatabase : IAsyncLifetime
 
     private static string NewPassword() => "test-" + Guid.NewGuid().ToString("N");
 }
+
+// One container for every integration test class; the classes then run one after the other.
+[CollectionDefinition(IngestDatabase.Collection)]
+public sealed class SharedIngestDatabase : ICollectionFixture<IngestDatabase>;
+

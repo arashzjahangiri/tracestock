@@ -1,6 +1,6 @@
 # Ingestion.Api
 
-Data import API (feature F2). Customers upload CSV or Excel files; their rows are staged in PostgreSQL as text, for the data-quality report (task 6) to check. Design: [ADR 0014](../../docs/adr/0014-csv-excel-connector.md).
+Data import API (feature F2). Customers upload CSV or Excel files, or the service pulls sales from an ERP; the rows are staged in PostgreSQL as text, for the data-quality report (task 6) to check. Design: [ADR 0014](../../docs/adr/0014-csv-excel-connector.md) (files), [ADR 0015](../../docs/adr/0015-rest-connector-and-mock-erp.md) (ERPs).
 
 ## Import a file
 
@@ -14,6 +14,17 @@ curl http://ingestion.localhost:9080/imports/<id>
 - A **profile** (`Imports:Profiles` in `appsettings.json`) says how to read a file: format, delimiter or sheets, header row, and which header holds each field. `online-retail-ii` reads the F1 workbook; `sales-csv` reads a CSV whose headers are the field names.
 - Rows go to `ingest.sales_row`, one text column per field, with the sheet and row number they came from; empty cells are NULL. A file that does not match its profile fails with the reason, and leaves no rows.
 - Uploads may be 256 MB (`Imports:MaxUploadBytes`). A file waits in the pod until the worker has staged it, so a restart fails unfinished imports; upload them again.
+
+## Pull from an ERP
+
+```sh
+curl -X POST http://ingestion.localhost:9080/imports/sources/<name>
+# 202 Accepted, Location: /imports/<id>; then as for a file
+```
+
+- A **source** (`Imports:Sources:{name}`) is a Business Central company (`BusinessCentral`: base URL, token URL, tenant, company ID, client ID and secret) or an SAP system (`SapSalesOrders`: base URL, user and password). Logins come from environment variables, filled from a Secret.
+- A pull follows the ERP's pages and asks only for documents changed after the source's watermark (`ingest.source_watermark`), which moves only when a pull succeeds. Values are staged as the ERP sent them; `net_amount` holds the line's net amount.
+- `src/Erp.Mock` answers in both formats for tests and the demo.
 
 ## Database
 

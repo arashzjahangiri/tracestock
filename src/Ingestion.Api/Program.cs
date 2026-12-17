@@ -15,6 +15,7 @@ builder.Services.AddOptions<ImportOptions>().Bind(builder.Configuration.GetSecti
 builder.Services.AddSingleton<IValidateOptions<ImportOptions>, ImportOptionsValidator>();
 builder.Services.AddSingleton<ImportQueue>();
 builder.Services.AddSingleton<ImportStore>();
+builder.Services.AddHttpClient(TraceStock.Ingestion.Api.Sources.SourceHttp.ClientName);
 builder.Services.AddHostedService<ImportWorker>();
 builder.Services.ConfigureOpenTelemetryTracerProvider(tracing => tracing
     .AddSource(ImportWorker.ActivitySource.Name)

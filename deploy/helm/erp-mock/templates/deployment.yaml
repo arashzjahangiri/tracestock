@@ -1,0 +1,64 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Chart.Name }}
+  labels:
+    {{- include "erp-mock.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicas }}
+  selector:
+    matchLabels:
+      {{- include "erp-mock.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "erp-mock.labels" . | nindent 8 }}
+      annotations:
+        # A changed login restarts the mock, so it never accepts the old one.
+        checksum/logins: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: erp
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: {{ .Values.otel.endpoint | quote }}
+            - name: OTEL_EXPORTER_OTLP_PROTOCOL
+              value: http/protobuf
+            - name: OTEL_SERVICE_NAME
+              value: {{ .Values.otel.serviceName | quote }}
+            - name: Erp__BusinessCentral__ClientId
+              valueFrom:
+                secretKeyRef: { name: erp-mock-logins, key: bc-client-id }
+            - name: Erp__BusinessCentral__ClientSecret
+              valueFrom:
+                secretKeyRef: { name: erp-mock-logins, key: bc-client-secret }
+            - name: Erp__Sap__User
+              valueFrom:
+                secretKeyRef: { name: erp-mock-logins, key: sap-user }
+            - name: Erp__Sap__Password
+              valueFrom:
+                secretKeyRef: { name: erp-mock-logins, key: sap-password }
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /alive
+              port: http
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

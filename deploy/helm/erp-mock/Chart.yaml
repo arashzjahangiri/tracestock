@@ -1,0 +1,5 @@
+apiVersion: v2
+name: erp-mock
+description: TraceStock mock ERP (ADR 0015); Business Central and SAP sales APIs over a sample of the F1 data, with test logins.
+type: application
+version: 0.1.0

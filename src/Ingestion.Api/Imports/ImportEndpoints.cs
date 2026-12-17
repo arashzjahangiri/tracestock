@@ -18,6 +18,7 @@ internal static class ImportEndpoints
                 new RequestSizeLimitAttribute(maxUploadBytes),
                 new RequestFormLimitsAttribute { MultipartBodyLengthLimit = maxUploadBytes });
         app.MapGet("/imports/{id:guid}", GetAsync);
+        app.MapPost("/imports/sources/{name}", PullAsync);
         return app;
     }
 
@@ -79,9 +80,31 @@ internal static class ImportEndpoints
             throw;
         }
 
-        queue.Enqueue(new QueuedImport(id, path, settings, kind, Activity.Current?.Context ?? default));
+        queue.Enqueue(new QueuedImport(id, kind, Activity.Current?.Context ?? default) { Path = path, Profile = settings });
         var batch = await store.GetAsync(id, cancellationToken);
         return Results.Accepted($"/imports/{id}", batch);
+    }
+
+    // Starts a pull from a configured ERP (ADR 0015); answers like an upload.
+    private static async Task<IResult> PullAsync(
+        string name, IOptions<ImportOptions> options, ImportQueue queue, ImportStore store, CancellationToken cancellationToken)
+    {
+        if (!queue.IsReady)
+        {
+            return Results.Problem("The import database is not ready yet.", statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
+
+        if (!options.Value.Sources.ContainsKey(name))
+        {
+            return Results.Problem(
+                $"No source '{name}'. Configured: {string.Join(", ", options.Value.Sources.Keys.Order(StringComparer.Ordinal))}.",
+                statusCode: StatusCodes.Status404NotFound);
+        }
+
+        var id = Guid.CreateVersion7();
+        await store.CreateAsync(id, name, ImportKind.Sales.Name, $"source {name}", sha256: null, bytes: null, cancellationToken);
+        queue.Enqueue(new QueuedImport(id, ImportKind.Sales, Activity.Current?.Context ?? default) { Source = name });
+        return Results.Accepted($"/imports/{id}", await store.GetAsync(id, cancellationToken));
     }
 
     private static async Task<IResult> GetAsync(Guid id, ImportQueue queue, ImportStore store, CancellationToken cancellationToken)

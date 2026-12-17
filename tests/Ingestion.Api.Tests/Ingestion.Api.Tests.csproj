@@ -14,6 +14,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Ingestion.Api\Ingestion.Api.csproj" />
+    <!-- Aliased: both services have a top-level Program class. -->
+    <ProjectReference Include="..\..\src\Erp.Mock\Erp.Mock.csproj" Aliases="erpmock" />
   </ItemGroup>
 
 </Project>

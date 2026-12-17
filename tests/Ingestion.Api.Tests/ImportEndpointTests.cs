@@ -16,7 +16,8 @@ namespace TraceStock.Ingestion.Api.Tests;
 // The connector end to end against PostgreSQL 18, with the password read from a fake
 // Kubernetes Secret as in the cluster. Needs Docker: release.yml skips these (ADR 0014, decision 7).
 [Trait("Category", "Integration")]
-public sealed class ImportEndpointTests(IngestDatabase database) : IClassFixture<IngestDatabase>
+[Collection(IngestDatabase.Collection)]
+public sealed class ImportEndpointTests(IngestDatabase database)
 {
     private static readonly string[] RetailHeaders =
         ["Invoice", "StockCode", "Description", "Quantity", "InvoiceDate", "Price", "Customer ID", "Country"];
@@ -148,7 +149,7 @@ public sealed class ImportEndpointTests(IngestDatabase database) : IClassFixture
         var batch = await second.Client.GetFromJsonAsync<ImportBatch>($"/imports/{id}", Cancel);
         Assert.Equal("failed", batch!.Status);
         Assert.Contains("Upload the file again", batch.Error, StringComparison.Ordinal);
-        Assert.Equal(1L, await database.ScalarAsync<long>("SELECT count(*) FROM ingest.schema_migration"));
+        Assert.Equal((long)TraceStock.Ingestion.Api.Database.Migrator.Scripts.Count, await database.ScalarAsync<long>("SELECT count(*) FROM ingest.schema_migration"));
     }
 
     private async Task<TestApp> StartAsync()

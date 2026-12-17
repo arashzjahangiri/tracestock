@@ -25,9 +25,9 @@ public sealed class FileRowReaderTests : IDisposable
         var rows = FileRowReader.Read(path, Csv(), ImportKind.Sales).ToList();
 
         Assert.Equal(2, rows.Count);
-        Assert.Equal(new StagedRow("", 2, ["536365", "85123A", null, "6", null, "2.55", null, null]), rows[0], RowComparer.Instance);
+        Assert.Equal(new StagedRow("", 2, ["536365", "85123A", null, "6", null, "2.55", null, null, null]), rows[0], RowComparer.Instance);
         // Empty cells and fields the profile does not map are null; nothing is parsed.
-        Assert.Equal(new StagedRow("", 3, ["C536379", "D", null, "-1", null, null, null, null]), rows[1], RowComparer.Instance);
+        Assert.Equal(new StagedRow("", 3, ["C536379", "D", null, "-1", null, null, null, null, null]), rows[1], RowComparer.Instance);
     }
 
     [Fact]
@@ -87,11 +87,11 @@ public sealed class FileRowReaderTests : IDisposable
 
         Assert.Equal(3, rows.Count);
         Assert.Equal(
-            new StagedRow("Year 2009-2010", 2, ["489434", "85048", "15CM CHRISTMAS GLASS BALL 20 LIGHTS", "12", "2009-12-01 07:45:00", "6.95", "13085", "United Kingdom"]),
+            new StagedRow("Year 2009-2010", 2, ["489434", "85048", "15CM CHRISTMAS GLASS BALL 20 LIGHTS", "12", "2009-12-01 07:45:00", "6.95", "13085", "United Kingdom", null]),
             rows[0], RowComparer.Instance);
         // Row 3 is missing in the sheet, so the next row keeps its number as Excel shows it.
-        Assert.Equal(new StagedRow("Year 2009-2010", 4, ["C489449", "22087", "PAPER BUNTING WHITE LACE", "-12", "2009-12-01 10:33:00", "2.95", null, "Australia"]), rows[1], RowComparer.Instance);
-        Assert.Equal(new StagedRow("Year 2010-2011", 2, ["536365", "85123A", null, "6", "2010-12-01", "2.55", "17850", "United Kingdom"]), rows[2], RowComparer.Instance);
+        Assert.Equal(new StagedRow("Year 2009-2010", 4, ["C489449", "22087", "PAPER BUNTING WHITE LACE", "-12", "2009-12-01 10:33:00", "2.95", null, "Australia", null]), rows[1], RowComparer.Instance);
+        Assert.Equal(new StagedRow("Year 2010-2011", 2, ["536365", "85123A", null, "6", "2010-12-01", "2.55", "17850", "United Kingdom", null]), rows[2], RowComparer.Instance);
     }
 
     [Fact]

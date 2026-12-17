@@ -1,5 +1,6 @@
 using System.Text;
 using Microsoft.Extensions.Options;
+using TraceStock.Ingestion.Api.Sources;
 
 namespace TraceStock.Ingestion.Api.Imports;
 
@@ -42,6 +43,39 @@ internal sealed class ImportOptionsValidator : IValidateOptions<ImportOptions>
                 {
                     errors.Add($"Profile {profileName}: unknown encoding '{profile.Encoding}'.");
                 }
+            }
+        }
+
+        foreach (var (sourceName, source) in options.Sources)
+        {
+            var missing = new List<string>();
+            if (source.BaseUrl is null)
+            {
+                missing.Add("BaseUrl");
+            }
+
+            if (source.Type == SourceType.BusinessCentral)
+            {
+                if (source.TokenUrl is null) { missing.Add("TokenUrl"); }
+                if (source.Tenant.Length == 0) { missing.Add("Tenant"); }
+                if (source.CompanyId == Guid.Empty) { missing.Add("CompanyId"); }
+                if (source.ClientId.Length == 0) { missing.Add("ClientId"); }
+                if (source.ClientSecret.Length == 0) { missing.Add("ClientSecret"); }
+            }
+            else
+            {
+                if (source.User.Length == 0) { missing.Add("User"); }
+                if (source.Password.Length == 0) { missing.Add("Password"); }
+            }
+
+            if (missing.Count > 0)
+            {
+                errors.Add($"Source {sourceName}: {string.Join(", ", missing)} not set.");
+            }
+
+            if (source.PageSize is < 1 or > 20_000)
+            {
+                errors.Add($"Source {sourceName}: PageSize must be 1 to 20000 (Business Central's limit).");
             }
         }
 
