@@ -19,6 +19,8 @@ internal static class ImportEndpoints
                 new RequestFormLimitsAttribute { MultipartBodyLengthLimit = maxUploadBytes });
         app.MapGet("/imports/{id:guid}", GetAsync);
         app.MapPost("/imports/sources/{name}", PullAsync);
+        app.MapGet("/imports/{id:guid}/report", GetReportAsync);
+        app.MapGet("/imports/{id:guid}/issues", GetIssuesAsync);
         return app;
     }
 
@@ -115,5 +117,46 @@ internal static class ImportEndpoints
         }
 
         return await store.GetAsync(id, cancellationToken) is { } batch ? Results.Ok(batch) : Results.NotFound();
+    }
+
+    // The data-quality report (ADR 0016). Only a succeeded batch has one.
+    private static async Task<IResult> GetReportAsync(Guid id, ImportQueue queue, ImportStore store, CancellationToken cancellationToken)
+    {
+        if (!queue.IsReady)
+        {
+            return Results.Problem("The import database is not ready yet.", statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
+
+        if (await store.GetAsync(id, cancellationToken) is not { } batch)
+        {
+            return Results.NotFound();
+        }
+
+        return batch.Status == "succeeded"
+            ? Results.Ok(await store.GetReportAsync(batch, cancellationToken))
+            : Results.Problem($"Import {id} is {batch.Status}; only a succeeded import has a report.", statusCode: StatusCodes.Status409Conflict);
+    }
+
+    // Every issue of a batch, a page at a time; pass the answer's next as after for the next page.
+    private static async Task<IResult> GetIssuesAsync(
+        Guid id, string? rule, string? severity, string? field, long? after, int? limit,
+        ImportQueue queue, ImportStore store, CancellationToken cancellationToken)
+    {
+        if (!queue.IsReady)
+        {
+            return Results.Problem("The import database is not ready yet.", statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
+
+        if (limit is < 1 or > 1000)
+        {
+            return Results.Problem("limit must be 1 to 1000.", statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        if (await store.GetAsync(id, cancellationToken) is null)
+        {
+            return Results.NotFound();
+        }
+
+        return Results.Ok(await store.GetIssuesAsync(id, rule, severity, field, after ?? 0, limit ?? 100, cancellationToken));
     }
 }

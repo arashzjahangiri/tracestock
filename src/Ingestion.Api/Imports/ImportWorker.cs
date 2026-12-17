@@ -108,7 +108,8 @@ internal sealed class ImportWorker(
             var rows = import.Source is { } source
                 ? await PullAsync(import, source, stoppingToken)
                 : await store.StageAsync(
-                    import.Id, import.Kind, FileRowReader.Read(import.Path!, import.Profile!, import.Kind).ToAsyncEnumerable(),
+                    import.Id, import.Kind, ValueFormats.For(import.Profile!),
+                    FileRowReader.Read(import.Path!, import.Profile!, import.Kind).ToAsyncEnumerable(),
                     beforeCommit: null, stoppingToken);
             activity?.SetTag("tracestock.import.rows", rows);
             LogStaged(import.Id, rows);
@@ -143,6 +144,7 @@ internal sealed class ImportWorker(
         return await store.StageAsync(
             import.Id,
             import.Kind,
+            ValueFormats.For(settings.Type),
             reader.ReadAsync(after, record, stoppingToken),
             (connection, cancellationToken) => ImportStore.RecordPullAsync(
                 connection, import.Id, source, record.FirstUrl, record.Sha256(), record.Bytes, record.LatestChange, cancellationToken),

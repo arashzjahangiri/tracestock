@@ -27,6 +27,11 @@ internal sealed class ImportOptionsValidator : IValidateOptions<ImportOptions>
             errors.AddRange(profile.Columns.Keys.Where(f => !kind.Fields.Contains(f))
                 .Select(f => $"Profile {profileName}: '{f}' is not a field of {kind.Name} ({string.Join(", ", kind.Fields)})."));
 
+            if (!TimeZoneInfo.TryFindSystemTimeZoneById(profile.TimeZone, out _))
+            {
+                errors.Add($"Profile {profileName}: unknown time zone '{profile.TimeZone}'.");
+            }
+
             if (profile.HeaderRow < 1)
             {
                 errors.Add($"Profile {profileName}: HeaderRow counts from 1.");

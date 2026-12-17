@@ -49,8 +49,13 @@ internal sealed class ImportProfile
     // The row that holds the headers, counted from 1. Rows above it are ignored.
     public int HeaderRow { get; set; } = 1;
 
-    // Not used while staging: task 6 parses the text with it.
-    public string? DateFormat { get; set; }
+    // How the data-quality check reads the staged text (ADR 0016, decision 6).
+    public DateFormat DateFormat { get; set; } = DateFormat.DateTime;
+
+    public NumberFormat NumberFormat { get; set; } = NumberFormat.Decimal;
+
+    // The zone of times written without one, as an IANA name such as Europe/London.
+    public string TimeZone { get; set; } = "UTC";
 
     // Field of the kind → header in the file, matched without regard to case.
     public Dictionary<string, string> Columns { get; set; } = new(StringComparer.Ordinal);
