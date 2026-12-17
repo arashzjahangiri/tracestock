@@ -81,8 +81,13 @@ function Build-DockerfileImage($Image, [string]$Commit) {
     $previous = $env:DOCKER_CONFIG
     $env:DOCKER_CONFIG = $config
     try {
-        $robot.HARBOR_PASSWORD | docker login $registry -u $robot.HARBOR_USERNAME --password-stdin | Out-Null
-        if ($LASTEXITCODE -ne 0) { throw "docker login to $registry failed" }
+        # The login goes straight into this throwaway config instead of through `docker login`:
+        # with no auth in the file, Docker Desktop's CLI uses its credential helper, which cannot
+        # reach the Windows credential store from an SSH session.
+        New-Item -ItemType Directory -Force $config | Out-Null
+        $auth = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("$($robot.HARBOR_USERNAME):$($robot.HARBOR_PASSWORD)"))
+        $json = @{ auths = @{ $registry = @{ auth = $auth } } } | ConvertTo-Json -Depth 3
+        [IO.File]::WriteAllText((Join-Path $config 'config.json'), $json)
         Invoke-Native docker @('push', '-q', $ref) | Out-Null
     }
     finally {
