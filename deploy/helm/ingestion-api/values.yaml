@@ -21,12 +21,19 @@ database:
 
 uploadSpace: 1Gi
 
-# ERPs to pull from (ADR 0015), each as Imports:Sources:<name>. Logins come from loginSecret:
+# Kafka for sales.recorded and stock.changed (ADR 0017); the topics are KafkaTopic resources
+# next to the cluster (deploy/gitops/platform/data/topics.yaml).
+events:
+  bootstrapServers: kafka-kafka-bootstrap.tracestock-data:9092
+
+# ERPs to pull from (ADR 0015), each as Imports:Sources:<name>, with the store its sales belong
+# to (ADR 0017). Logins come from loginSecret:
 # keys bc-client-id and bc-client-secret for BusinessCentral, sap-user and sap-password for
 # SapSalesOrders. Both point at the mock ERP and its test-only Secret, in this namespace.
 sources:
   dynamics:
     type: BusinessCentral
+    store: erp-mock-dynamics
     baseUrl: http://erp-mock
     tokenUrl: http://erp-mock/tracestock-test/oauth2/v2.0/token
     tenant: tracestock-test
@@ -34,6 +41,7 @@ sources:
     loginSecret: erp-mock-logins
   sap:
     type: SapSalesOrders
+    store: erp-mock-sap
     baseUrl: http://erp-mock
     loginSecret: erp-mock-logins
 

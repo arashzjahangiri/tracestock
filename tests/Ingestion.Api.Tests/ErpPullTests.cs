@@ -155,6 +155,7 @@ public sealed class ErpPullTests(IngestDatabase database)
             foreach (var (name, secret) in new[] { ("bc-full", ClientSecret), ("bc-wrong-secret", "wrong") })
             {
                 host.UseSetting($"Imports:Sources:{name}:Type", "BusinessCentral");
+                host.UseSetting($"Imports:Sources:{name}:Store", name);
                 host.UseSetting($"Imports:Sources:{name}:BaseUrl", "http://localhost");
                 host.UseSetting($"Imports:Sources:{name}:TokenUrl", $"http://localhost/{Tenant}/oauth2/v2.0/token");
                 host.UseSetting($"Imports:Sources:{name}:Tenant", Tenant);
@@ -167,6 +168,7 @@ public sealed class ErpPullTests(IngestDatabase database)
             foreach (var name in SapSources)
             {
                 host.UseSetting($"Imports:Sources:{name}:Type", "SapSalesOrders");
+                host.UseSetting($"Imports:Sources:{name}:Store", name);
                 host.UseSetting($"Imports:Sources:{name}:BaseUrl", "http://localhost");
                 host.UseSetting($"Imports:Sources:{name}:User", SapUser);
                 host.UseSetting($"Imports:Sources:{name}:Password", SapPassword);

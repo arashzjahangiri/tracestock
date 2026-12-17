@@ -14,12 +14,12 @@ internal static class QualityCheck
     public const string NegativeQuantity = "negative_quantity";
 
     public static async Task RunAsync(
-        NpgsqlConnection connection, Guid batchId, ValueFormats formats, TimeSpan timeout, CancellationToken cancellationToken)
+        NpgsqlConnection connection, Guid batchId, ValueFormats formats, string store, TimeSpan timeout, CancellationToken cancellationToken)
     {
-        await ExecuteAsync(connection, IssuesSql(formats), batchId, null, timeout, cancellationToken);
-        await ExecuteAsync(connection, DuplicatesSql, batchId, null, timeout, cancellationToken);
-        await ExecuteAsync(connection, LinesSql(formats), batchId, formats.TimeZone, timeout, cancellationToken);
-        await ExecuteAsync(connection, CountsSql, batchId, null, timeout, cancellationToken);
+        await ExecuteAsync(connection, IssuesSql(formats), batchId, timeout, cancellationToken);
+        await ExecuteAsync(connection, DuplicatesSql, batchId, timeout, cancellationToken);
+        await ExecuteAsync(connection, LinesSql(formats), batchId, timeout, cancellationToken, formats.TimeZone, store);
+        await ExecuteAsync(connection, CountsSql, batchId, timeout, cancellationToken);
     }
 
     private static string Missing(string column) => $"(r.{column} IS NULL OR btrim(r.{column}) = '')";
@@ -74,24 +74,28 @@ internal static class QualityCheck
         WHERE d.copy > 1
         """;
 
-    // Rows without an error issue, parsed. $2 is the time zone of times written without one.
+    // Rows without an error issue, parsed. $2 is the time zone of times written without one, and
+    // of the local day the line falls on (ADR 0017); $3 is the store.
     private static string LinesSql(ValueFormats f) => $"""
         INSERT INTO ingest.sales_line (batch_id, source_sheet, source_row, order_id, sku, description, quantity,
-                                       ordered_at, unit_price, net_amount, customer_id, country, kind)
+                                       ordered_at, unit_price, net_amount, customer_id, country, kind, store, day)
+        SELECT t.*, $3, (t.ordered_at AT TIME ZONE $2)::date
+        FROM (
         SELECT r.batch_id, r.source_sheet, r.source_row,
-               btrim(r.order_id), btrim(r.sku), nullif(btrim(r.description), ''),
-               {f.NumberValue("btrim(r.quantity)")},
-               {f.DateValue("btrim(r.ordered_at)", "$2")},
-               CASE WHEN {Missing("unit_price")} THEN NULL ELSE {f.NumberValue("btrim(r.unit_price)")} END,
-               CASE WHEN {Missing("net_amount")} THEN NULL ELSE {f.NumberValue("btrim(r.net_amount)")} END,
-               nullif(btrim(r.customer_id), ''), nullif(btrim(r.country), ''),
-               CASE left(btrim(r.order_id), 1) WHEN 'C' THEN 'cancellation' WHEN 'A' THEN 'adjustment' ELSE 'sale' END
+               btrim(r.order_id) AS order_id, btrim(r.sku) AS sku, nullif(btrim(r.description), '') AS description,
+               {f.NumberValue("btrim(r.quantity)")} AS quantity,
+               {f.DateValue("btrim(r.ordered_at)", "$2")} AS ordered_at,
+               CASE WHEN {Missing("unit_price")} THEN NULL ELSE {f.NumberValue("btrim(r.unit_price)")} END AS unit_price,
+               CASE WHEN {Missing("net_amount")} THEN NULL ELSE {f.NumberValue("btrim(r.net_amount)")} END AS net_amount,
+               nullif(btrim(r.customer_id), '') AS customer_id, nullif(btrim(r.country), '') AS country,
+               CASE left(btrim(r.order_id), 1) WHEN 'C' THEN 'cancellation' WHEN 'A' THEN 'adjustment' ELSE 'sale' END AS kind
         FROM ingest.sales_row r
         WHERE r.batch_id = $1
           AND NOT EXISTS (
               SELECT 1 FROM ingest.quality_issue q
               WHERE q.batch_id = $1 AND q.source_sheet = r.source_sheet AND q.source_row = r.source_row
                 AND q.severity = 'error')
+        ) t
         """;
 
     private const string CountsSql = """
@@ -105,13 +109,13 @@ internal static class QualityCheck
         """;
 
     private static async Task ExecuteAsync(
-        NpgsqlConnection connection, string sql, Guid batchId, string? timeZone, TimeSpan timeout, CancellationToken cancellationToken)
+        NpgsqlConnection connection, string sql, Guid batchId, TimeSpan timeout, CancellationToken cancellationToken, params string[] texts)
     {
         await using var command = new NpgsqlCommand(sql, connection) { CommandTimeout = (int)timeout.TotalSeconds };
         command.Parameters.Add(new NpgsqlParameter { Value = batchId });
-        if (timeZone is not null)
+        foreach (var text in texts)
         {
-            command.Parameters.Add(new NpgsqlParameter { Value = timeZone, NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Text });
+            command.Parameters.Add(new NpgsqlParameter { Value = text, NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Text });
         }
 
         await command.ExecuteNonQueryAsync(cancellationToken);

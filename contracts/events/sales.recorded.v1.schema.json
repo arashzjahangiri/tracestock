@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:tracestock:events:sales.recorded:v1",
+  "title": "sales.recorded v1",
+  "description": "A CloudEvents 1.0 event in structured mode, the value of a Kafka message keyed <store>/<sku> (ADR 0017). Its id is a hash of its content: the same values give the same id. The newest event for a store, SKU and day holds that day's totals; a late import publishes the day again.",
+  "type": "object",
+  "required": [
+    "specversion",
+    "id",
+    "source",
+    "type",
+    "subject",
+    "time",
+    "datacontenttype",
+    "dataschema",
+    "partitionkey",
+    "data"
+  ],
+  "properties": {
+    "specversion": {
+      "const": "1.0"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "source": {
+      "const": "/tracestock/ingestion-api"
+    },
+    "type": {
+      "const": "tracestock.sales.recorded.v1"
+    },
+    "subject": {
+      "type": "string",
+      "description": "<store>/<sku>/<day>"
+    },
+    "time": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "datacontenttype": {
+      "const": "application/json"
+    },
+    "dataschema": {
+      "const": "urn:tracestock:events:sales.recorded:v1"
+    },
+    "partitionkey": {
+      "type": "string",
+      "description": "<store>/<sku>, also the Kafka key"
+    },
+    "traceparent": {
+      "type": "string",
+      "pattern": "^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$"
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "store",
+        "sku",
+        "day",
+        "sold",
+        "returned",
+        "writtenOff",
+        "netAmount",
+        "lines"
+      ],
+      "properties": {
+        "store": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._-]{1,64}$"
+        },
+        "sku": {
+          "type": "string",
+          "minLength": 1
+        },
+        "day": {
+          "type": "string",
+          "format": "date",
+          "description": "The local day in the import's time zone"
+        },
+        "sold": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Positive quantities on sale lines"
+        },
+        "returned": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Quantities on cancellation lines (invoices starting with C), as a positive number"
+        },
+        "writtenOff": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Negative quantities on lines that are not cancellations, as a positive number"
+        },
+        "netAmount": {
+          "type": "number",
+          "description": "Quantity x unit price, or the ERP's net amount, over the sale lines"
+        },
+        "lines": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Accepted lines in these totals, each counted once across imports"
+        }
+      }
+    }
+  },
+  "additionalProperties": false
+}

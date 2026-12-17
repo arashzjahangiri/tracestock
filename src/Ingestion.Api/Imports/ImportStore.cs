@@ -2,6 +2,7 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 using NpgsqlTypes;
 using TraceStock.Ingestion.Api.Database;
+using TraceStock.Ingestion.Api.Events;
 
 namespace TraceStock.Ingestion.Api.Imports;
 
@@ -42,7 +43,8 @@ internal sealed record QualityIssue(
 internal sealed record IssuePage(IReadOnlyList<QualityIssue> Issues, long? Next);
 
 // The rows of ingest.import_batch and the staging tables.
-internal sealed class ImportStore(NpgsqlDataSource dataSource, IOptions<DatabaseOptions> database, IOptions<ImportOptions> imports)
+internal sealed class ImportStore(
+    NpgsqlDataSource dataSource, IOptions<DatabaseOptions> database, IOptions<ImportOptions> imports, IOptions<EventOptions> events)
 {
     private TimeSpan RetryDelay => database.Value.PasswordRefreshInterval;
 
@@ -187,12 +189,15 @@ internal sealed class ImportStore(NpgsqlDataSource dataSource, IOptions<Database
         return new IssuePage(issues, hasMore ? issues[^1].Id : null);
     }
 
-    public async Task MarkRunningAsync(Guid id, CancellationToken cancellationToken)
+    // Also records the store and the import's trace, which the events' publish spans continue.
+    public async Task MarkRunningAsync(Guid id, string? store, string? traceparent, CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenWithRetryAsync(RetryDelay, cancellationToken);
         await using var command = new NpgsqlCommand(
-            "UPDATE ingest.import_batch SET status = 'running', started_at = now() WHERE id = $1", connection);
+            "UPDATE ingest.import_batch SET status = 'running', started_at = now(), store = $2, traceparent = $3 WHERE id = $1", connection);
         command.Parameters.Add(new NpgsqlParameter { Value = id });
+        command.Parameters.Add(new NpgsqlParameter { Value = (object?)store ?? DBNull.Value, NpgsqlDbType = NpgsqlDbType.Text });
+        command.Parameters.Add(new NpgsqlParameter { Value = (object?)traceparent ?? DBNull.Value, NpgsqlDbType = NpgsqlDbType.Text });
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
@@ -204,6 +209,7 @@ internal sealed class ImportStore(NpgsqlDataSource dataSource, IOptions<Database
         Guid id,
         ImportKind kind,
         ValueFormats formats,
+        string store,
         IAsyncEnumerable<StagedRow> rows,
         Func<NpgsqlConnection, CancellationToken, Task>? beforeCommit,
         CancellationToken cancellationToken)
@@ -255,7 +261,10 @@ internal sealed class ImportStore(NpgsqlDataSource dataSource, IOptions<Database
         // The report and the typed rows commit with the staged rows, or not at all (ADR 0016).
         if (kind == ImportKind.Sales)
         {
-            await QualityCheck.RunAsync(connection, id, formats, timeout, cancellationToken);
+            await QualityCheck.RunAsync(connection, id, formats, store, timeout, cancellationToken);
+            // The outbox of ADR 0017: the days this import touched, and their stock.
+            await DailyTotals.UpdateAfterImportAsync(
+                connection, id, store, generatedStock: store == events.Value.GeneratedStockStore, timeout, cancellationToken);
         }
 
         if (beforeCommit is not null)

@@ -69,8 +69,8 @@ public sealed class ValueFormatsTests
     public void Profile_WithUnknownTimeZone_IsRefusedAtStart()
     {
         var options = new ImportOptions();
-        options.Profiles["bad"] = new ImportProfile { TimeZone = "Mars/Olympus_Mons", Columns = { ["sku"] = "sku" } };
-        options.Profiles["good"] = new ImportProfile { TimeZone = "Europe/London", Columns = { ["sku"] = "sku" } };
+        options.Profiles["bad"] = new ImportProfile { Store = "s", TimeZone = "Mars/Olympus_Mons", Columns = { ["sku"] = "sku" } };
+        options.Profiles["good"] = new ImportProfile { Store = "s", TimeZone = "Europe/London", Columns = { ["sku"] = "sku" } };
 
         var result = new ImportOptionsValidator().Validate(null, options);
 
@@ -85,5 +85,19 @@ public sealed class ValueFormatsTests
 
         Assert.Contains("AT TIME ZONE $2", sql, StringComparison.Ordinal);
         Assert.Matches(new Regex(@"\(Z\|\[\+-\]\[0-9\]\{2\}:\[0-9\]\{2\}\)\$"), sql);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("f1/uk")]
+    [InlineData("store with spaces")]
+    public void Profile_WithAStoreThatCannotBeAKey_IsRefusedAtStart(string store)
+    {
+        var options = new ImportOptions();
+        options.Profiles["p"] = new ImportProfile { Store = store, Columns = { ["sku"] = "sku" } };
+
+        var result = new ImportOptionsValidator().Validate(null, options);
+
+        Assert.Equal([$"Profile p: Store must be letters, digits, '.', '_' or '-' ('{store}')."], result.Failures);
     }
 }

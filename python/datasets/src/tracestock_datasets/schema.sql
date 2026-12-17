@@ -60,3 +60,14 @@ CREATE TABLE IF NOT EXISTS gen.run (
     tables_sha256 text NOT NULL,
     generated_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Ingestion.Api reads the generated stock to publish stock.changed (ADR 0017), and nothing
+-- else: USAGE on gen and SELECT on its tables. The role exists only where CloudNativePG made it.
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ingestion') THEN
+        GRANT USAGE ON SCHEMA gen TO ingestion;
+        GRANT SELECT ON ALL TABLES IN SCHEMA gen TO ingestion;
+    END IF;
+END
+$$;

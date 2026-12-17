@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using OpenTelemetry.Trace;
 using TraceStock.Ingestion.Api;
 using TraceStock.Ingestion.Api.Database;
+using TraceStock.Ingestion.Api.Events;
 using TraceStock.Ingestion.Api.Imports;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -17,8 +18,13 @@ builder.Services.AddSingleton<ImportQueue>();
 builder.Services.AddSingleton<ImportStore>();
 builder.Services.AddHttpClient(TraceStock.Ingestion.Api.Sources.SourceHttp.ClientName);
 builder.Services.AddHostedService<ImportWorker>();
+// sales.recorded and stock.changed through the outbox (ADR 0017).
+builder.Services.Configure<EventOptions>(builder.Configuration.GetSection(EventOptions.SectionName));
+builder.Services.AddSingleton<EventSignal>();
+builder.Services.AddHostedService<EventPublisher>();
 builder.Services.ConfigureOpenTelemetryTracerProvider(tracing => tracing
     .AddSource(ImportWorker.ActivitySource.Name)
+    .AddSource(EventPublisher.ActivitySource.Name)
     .AddSource("Npgsql"));
 var maxUploadBytes = builder.Configuration.GetSection(ImportOptions.SectionName).Get<ImportOptions>()?.MaxUploadBytes
     ?? new ImportOptions().MaxUploadBytes;

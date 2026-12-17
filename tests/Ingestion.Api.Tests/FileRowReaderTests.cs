@@ -115,6 +115,7 @@ public sealed class FileRowReaderTests : IDisposable
     internal static ImportProfile Csv() => new()
     {
         Format = FileFormat.Csv,
+        Store = "test",
         Delimiter = ',',
         Columns = new()
         {
@@ -125,6 +126,7 @@ public sealed class FileRowReaderTests : IDisposable
     internal static ImportProfile RetailProfile() => new()
     {
         Format = FileFormat.Excel,
+        Store = "f1-uk",
         Sheets = ["Year 2009-2010", "Year 2010-2011"],
         Columns = new()
         {

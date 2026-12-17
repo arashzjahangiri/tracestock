@@ -167,6 +167,12 @@ public sealed class QualityReportTests(IngestDatabase database)
         Assert.True(await CountAsync(batch.Id, "untrimmed_value", "sku") >= 1);
         Assert.Equal(6L, await database.ScalarAsync<long>(
             "SELECT count(*) FROM ingest.sales_line WHERE batch_id = $1 AND kind = 'adjustment'", batch.Id));
+        // One daily total per SKU and London day with a sale, cancellation or write-off (ADR 0017).
+        var days = await database.ScalarAsync<long>(
+            "SELECT count(DISTINCT (sku, day)) FROM ingest.sales_line WHERE batch_id = $1 AND kind <> 'adjustment'", batch.Id);
+        TestContext.Current.SendDiagnosticMessage($"F1 daily totals: {days}");
+        Assert.InRange(days, 542_000L, 542_585L);
+        Assert.Equal(days, await database.ScalarAsync<long>("SELECT count(*) FROM ingest.daily_sales WHERE store = 'f1-uk'"));
     }
 
     private async Task<long> CountAsync(Guid batchId, string rule, string field) =>

@@ -36,6 +36,17 @@ public sealed class IngestDatabase : IAsyncLifetime
         // As CloudNativePG's initdb leaves the database app: only roles granted CONNECT may connect.
         await ExecuteAsync("REVOKE CONNECT ON DATABASE postgres FROM PUBLIC");
         await ExecuteAsync("GRANT CONNECT ON DATABASE postgres TO ingestion");
+        // The generated stock, as the datasets Job creates it and grants it (ADR 0013, ADR 0017).
+        await ExecuteAsync("""
+            CREATE SCHEMA gen;
+            CREATE TABLE gen.opening_stock (stock_code text PRIMARY KEY, as_of date NOT NULL, quantity bigint NOT NULL);
+            CREATE TABLE gen.receipt (stock_code text NOT NULL, ordered_on date NOT NULL, received_on date NOT NULL,
+                                      quantity bigint NOT NULL, expedited boolean NOT NULL);
+            CREATE TABLE gen.run (id bigserial PRIMARY KEY, source_sha256 text NOT NULL, settings jsonb NOT NULL,
+                                  tables_sha256 text NOT NULL, generated_at timestamptz NOT NULL DEFAULT now());
+            GRANT USAGE ON SCHEMA gen TO ingestion;
+            GRANT SELECT ON ALL TABLES IN SCHEMA gen TO ingestion;
+            """);
     }
 
     public async ValueTask DisposeAsync()
@@ -75,7 +86,8 @@ public sealed class IngestDatabase : IAsyncLifetime
     private static string NewPassword() => "test-" + Guid.NewGuid().ToString("N");
 }
 
-// One container for every integration test class; the classes then run one after the other.
+// One PostgreSQL and one Kafka for every integration test class; the classes then run one after
+// the other.
 [CollectionDefinition(IngestDatabase.Collection)]
-public sealed class SharedIngestDatabase : ICollectionFixture<IngestDatabase>;
+public sealed class SharedIngestDatabase : ICollectionFixture<IngestDatabase>, ICollectionFixture<IngestKafka>;
 

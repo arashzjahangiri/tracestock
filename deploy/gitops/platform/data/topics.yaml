@@ -1,0 +1,28 @@
+# The topics Ingestion.Api publishes (ADR 0017), run by Strimzi's Topic Operator. Keyed
+# <store>/<sku>, so each SKU's days stay in order in one partition. Kept forever: the backtest
+# and the agents replay the whole history. One broker, so one replica.
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: sales.recorded
+  labels:
+    strimzi.io/cluster: kafka
+spec:
+  partitions: 6
+  replicas: 1
+  config:
+    retention.ms: -1
+    cleanup.policy: delete
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: stock.changed
+  labels:
+    strimzi.io/cluster: kafka
+spec:
+  partitions: 6
+  replicas: 1
+  config:
+    retention.ms: -1
+    cleanup.policy: delete

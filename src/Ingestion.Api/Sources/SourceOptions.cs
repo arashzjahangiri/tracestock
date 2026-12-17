@@ -6,6 +6,9 @@ internal sealed class SourceOptions
 {
     public SourceType Type { get; set; }
 
+    // The store the pulled sales belong to; events are keyed <store>/<sku> (ADR 0017).
+    public string Store { get; set; } = "";
+
     // Business Central: https://api.businesscentral.dynamics.com. SAP: the host before /sap/opu/odata.
     public Uri? BaseUrl { get; set; }
 

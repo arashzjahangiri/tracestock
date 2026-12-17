@@ -27,6 +27,11 @@ internal sealed class ImportOptionsValidator : IValidateOptions<ImportOptions>
             errors.AddRange(profile.Columns.Keys.Where(f => !kind.Fields.Contains(f))
                 .Select(f => $"Profile {profileName}: '{f}' is not a field of {kind.Name} ({string.Join(", ", kind.Fields)})."));
 
+            if (!IsStore(profile.Store))
+            {
+                errors.Add($"Profile {profileName}: Store must be letters, digits, '.', '_' or '-' ('{profile.Store}').");
+            }
+
             if (!TimeZoneInfo.TryFindSystemTimeZoneById(profile.TimeZone, out _))
             {
                 errors.Add($"Profile {profileName}: unknown time zone '{profile.TimeZone}'.");
@@ -53,6 +58,11 @@ internal sealed class ImportOptionsValidator : IValidateOptions<ImportOptions>
 
         foreach (var (sourceName, source) in options.Sources)
         {
+            if (!IsStore(source.Store))
+            {
+                errors.Add($"Source {sourceName}: Store must be letters, digits, '.', '_' or '-' ('{source.Store}').");
+            }
+
             var missing = new List<string>();
             if (source.BaseUrl is null)
             {
@@ -86,4 +96,8 @@ internal sealed class ImportOptionsValidator : IValidateOptions<ImportOptions>
 
         return errors.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(errors);
     }
+
+    // A store is part of every event key, <store>/<sku>, so it may not contain '/'.
+    private static bool IsStore(string store) =>
+        store.Length is > 0 and <= 64 && store.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-');
 }

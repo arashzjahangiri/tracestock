@@ -45,12 +45,16 @@ spec:
               value: {{ .Values.database.passwordSecret.name | quote }}
             - name: Imports__Directory
               value: /tmp/imports
+            - name: Events__BootstrapServers
+              value: {{ .Values.events.bootstrapServers | quote }}
             {{- range $name, $source := .Values.sources }}
             {{- $prefix := printf "Imports__Sources__%s__" $name }}
             - name: {{ $prefix }}Type
               value: {{ $source.type | quote }}
             - name: {{ $prefix }}BaseUrl
               value: {{ $source.baseUrl | quote }}
+            - name: {{ $prefix }}Store
+              value: {{ $source.store | quote }}
             {{- if eq $source.type "BusinessCentral" }}
             - name: {{ $prefix }}TokenUrl
               value: {{ $source.tokenUrl | quote }}

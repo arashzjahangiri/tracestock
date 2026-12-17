@@ -3,6 +3,7 @@ using System.Threading.Channels;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using TraceStock.Ingestion.Api.Database;
+using TraceStock.Ingestion.Api.Events;
 using TraceStock.Ingestion.Api.Sources;
 
 namespace TraceStock.Ingestion.Api.Imports;
@@ -53,6 +54,7 @@ internal sealed class ImportWorker(
     IHttpClientFactory httpClients,
     IOptions<ImportOptions> imports,
     IOptions<DatabaseOptions> database,
+    EventSignal events,
     ILogger<ImportWorker> logger) : BackgroundService
 {
     public static readonly ActivitySource ActivitySource = new("TraceStock.Ingestion.Api.Imports");
@@ -104,15 +106,17 @@ internal sealed class ImportWorker(
 
         try
         {
-            await store.MarkRunningAsync(import.Id, stoppingToken);
+            var storeName = import.Source is { } name ? imports.Value.Sources[name].Store : import.Profile!.Store;
+            await store.MarkRunningAsync(import.Id, storeName, activity?.Id, stoppingToken);
             var rows = import.Source is { } source
                 ? await PullAsync(import, source, stoppingToken)
                 : await store.StageAsync(
-                    import.Id, import.Kind, ValueFormats.For(import.Profile!),
+                    import.Id, import.Kind, ValueFormats.For(import.Profile!), storeName,
                     FileRowReader.Read(import.Path!, import.Profile!, import.Kind).ToAsyncEnumerable(),
                     beforeCommit: null, stoppingToken);
             activity?.SetTag("tracestock.import.rows", rows);
             LogStaged(import.Id, rows);
+            events.Notify();
         }
         catch (Exception e) when (e is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
         {
@@ -145,6 +149,7 @@ internal sealed class ImportWorker(
             import.Id,
             import.Kind,
             ValueFormats.For(settings.Type),
+            settings.Store,
             reader.ReadAsync(after, record, stoppingToken),
             (connection, cancellationToken) => ImportStore.RecordPullAsync(
                 connection, import.Id, source, record.FirstUrl, record.Sha256(), record.Bytes, record.LatestChange, cancellationToken),

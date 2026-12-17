@@ -37,6 +37,9 @@ internal sealed class ImportProfile
     // Which staging table the rows go to; see ImportKind.
     public string Kind { get; set; } = ImportKind.Sales.Name;
 
+    // The store the file's sales belong to; events are keyed <store>/<sku> (ADR 0017).
+    public string Store { get; set; } = "";
+
     // CSV only. Null detects one of , ; tab | from the header row.
     public char? Delimiter { get; set; }
 
