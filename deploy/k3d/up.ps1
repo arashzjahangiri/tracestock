@@ -17,6 +17,14 @@ if (-not (Test-Path $ageKey)) {
     Write-Step "Copied secrets/age.key to $ageKey"
 }
 
+# On a Linux host the cluster shares the host kernel. Without br_netfilter, a pod that calls a
+# pod on the same node through a Service gets no answer, so DNS and Harbor time out while every
+# pod looks Running (found 2026-12-17 after a reboot). Docker Desktop's VM loads it itself.
+if ($IsLinux -and (Get-Content '/proc/sys/net/bridge/bridge-nf-call-iptables' -ErrorAction SilentlyContinue) -ne '1') {
+    throw ('The kernel module br_netfilter is not loaded, so Services inside the cluster do not work. Run: ' +
+        'sudo modprobe br_netfilter && echo br_netfilter | sudo tee /etc/modules-load.d/br_netfilter.conf')
+}
+
 New-MissingCaches
 
 if ($Recreate) {
