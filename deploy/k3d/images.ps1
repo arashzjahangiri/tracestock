@@ -127,7 +127,10 @@ $signing = Get-Secret 'arc-runners' 'ci-signing'
 foreach ($image in $missing) {
     $ref = "$registry/$($image.Repository):$($image.Tag)"
     Write-Step "Harbor has no signed $ref (released on another machine): building it from $($image.Commit)"
-    Invoke-Native git @('-C', $RepoRoot, 'fetch', '-q', 'origin') | Out-Null
+    # Fetch only when the commit is missing: over SSH on Windows, git cannot reach the stored
+    # GitHub login, and a clone kept in step with git push needs no fetch.
+    git -C $RepoRoot cat-file -e "$($image.Commit)^{commit}" 2>$null
+    if ($LASTEXITCODE -ne 0) { Invoke-Native git @('-C', $RepoRoot, 'fetch', '-q', 'origin') | Out-Null }
     $commit = (Invoke-Native git @('-C', $RepoRoot, 'rev-parse', "$($image.Commit)^{commit}")).Trim()
 
     $digest = if ($image.Kind -eq 'dotnet') { Build-DotnetImage $image $commit } else { Build-DockerfileImage $image $commit }
