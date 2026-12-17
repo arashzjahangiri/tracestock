@@ -479,6 +479,7 @@ Each tool choice gets an ADR in `docs/adr/`. Accepted so far:
 | [0013](docs/adr/0013-python-services-and-the-f1-dataset.md) | Python services as signed images; the F1 dataset loads through a Job |
 | [0014](docs/adr/0014-csv-excel-connector.md) | The CSV/Excel connector stages rows as text through an asynchronous import |
 | [0015](docs/adr/0015-rest-connector-and-mock-erp.md) | The REST connector pulls ERP sales incrementally, against a mock ERP |
+| [0016](docs/adr/0016-data-quality-report.md) | The data-quality report checks each import in SQL and keeps the accepted rows typed |
 
 These decisions are open and need an ADR first:
 
