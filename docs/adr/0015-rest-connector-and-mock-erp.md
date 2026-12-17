@@ -1,6 +1,6 @@
 # 15. The REST connector pulls ERP sales incrementally, against a mock ERP
 
-- Status: Accepted (decisions approved on 2026-12-17; results are added when task 5 ends)
+- Status: Accepted (decisions approved on 2026-12-17; results added the same day)
 - Date: 2026-12-17
 - Related: [ADR 0008](0008-ci-cd-pipeline.md), [ADR 0013](0013-python-services-and-the-f1-dataset.md), [ADR 0014](0014-csv-excel-connector.md), [Phase 2 plan](../plans/phase-2.md) (task 5, feature F2)
 
@@ -66,3 +66,13 @@ These follow from the decisions; they are not separate choices.
 - A second .NET image to build, scan and sign on every release, and one more small pod.
 - The mock imitates the formats as far as the published documents say; a real tenant may differ in details (SAP's page size, extra fields). Real ERPs are not part of this phase.
 - Task 6 receives two more value formats to parse (OData v4 JSON numbers and ISO dates; OData v2 strings and `/Date()/`).
+
+## Results
+
+Measured on 2026-12-17 on the MacBook Pro 2011 with Kubuntu:
+
+- 32 tests pass: 7 for the mock's two wire formats, and 25 in Ingestion.Api, of which 11 use PostgreSQL in Testcontainers; 4 of these pull from the mock running in-process. GitHub's `dotnet.yml` passed for `06e2821`.
+- The tests found one bug before the first commit: the watermark's time in the filter was formatted with the machine's culture, and this machine's `en_DK` wrote `11.58.00`, so the mock refused the filter. Filter times are now written with the invariant culture.
+- The mock's image is 74 MB and used 28 MB of memory serving the sample.
+- Release run 50042966744 built, scanned and signed both images one after the other (`sha-06e2821-r17`); its first attempts failed only on the cluster's state after a reboot (see the Phase 2 plan's risks).
+- In the cluster, through `ingestion.localhost`: a pull from `dynamics` (Business Central format) staged 688 rows from 245,686 bytes of pages, one from `sap` 688 rows from 388,099 bytes; a second `dynamics` pull asked only for changes after 11:58, the watermark, and staged 0 rows. Migration 0002 ran on the cluster's existing 3.2 million staged rows without trouble.
