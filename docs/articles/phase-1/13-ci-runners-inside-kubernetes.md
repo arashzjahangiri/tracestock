@@ -11,7 +11,7 @@ There are two kinds of runners.
 - **GitHub-hosted runners** live in GitHub's cloud. You write `runs-on: ubuntu-latest`, and GitHub gives you a fresh virtual machine for the job and throws it away afterwards. You maintain nothing.
 - **Self-hosted runners** are machines you provide. You install the runner application, register it with your repository, and give it a **label**, a name that workflows use to pick it. A workflow that says `runs-on: my-label` runs only on runners with that label.
 
-This project uses both. The pull request workflow `ci.yml` runs on `ubuntu-latest`: it only builds and tests, and GitHub's machines are fine for that. The release workflow runs on `tracestock-k3d`, a set of self-hosted runners inside our cluster.
+This project uses both. The pull request workflow `ci.yml` runs on `ubuntu-latest`: it only builds and tests, and GitHub's machines are fine for that. The release workflows run on `tracestock-k3d`, a set of self-hosted runners inside our cluster.
 
 ## Why the build must run inside the cluster
 
@@ -346,14 +346,14 @@ From an empty cluster to a finished job:
 3. In wave 4, Argo CD renders the scale set chart with `runners.yaml` and applies the result, including a custom resource of kind `AutoscalingRunnerSet` named `tracestock-k3d`.
 4. The controller sees it, reads `arc-github-app`, gets an installation token from GitHub, and registers a runner scale set named `tracestock-k3d` for the repository.
 5. The controller starts the listener pod in `arc-systems`. The listener opens its long-running request to GitHub.
-6. Someone pushes to `main`. A job with `runs-on: tracestock-k3d` is queued, and GitHub tells the listener.
+6. Someone pushes a change under `src/` to `main`. A job with `runs-on: tracestock-k3d` is queued, and GitHub tells the listener.
 7. The listener asks the controller for one runner. The controller creates an `EphemeralRunner` resource and, from it, a pod in `arc-runners`, built from the template in `runners.yaml` at that moment.
 8. The runner application in the pod registers with GitHub using one-time configuration from the controller, takes the job and runs it. The Harbor login and signing key are already in its environment.
 9. The job ends. The runner exits, the pod is deleted, and the scale set is back at 0.
 
 ## What went wrong while building this project
 
-**Two clusters registered the same runner set, and a job ran on the wrong machine.** The project runs on a Windows desktop and an Ubuntu laptop, each with its own cluster and Harbor. Both install the same `runners.yaml` with the same App. So both register a scale set named `tracestock-k3d` for the same repository, and GitHub hands a queued job to whichever listener takes it. On 2026-12-09, release run 8 ran on the laptop and pushed `ingestion-api:sha-75ba3be-r8` to the laptop's Harbor, then committed that tag to Git. On 2026-12-10, the desktop deployed the same commit and tried to pull a tag that only the laptop's Harbor had. The pod stayed in `ImagePullBackOff`, and `up.ps1` failed after 300 seconds.
+**Two clusters registered the same runner set, and a job ran on the wrong machine.** In December 2026 the project ran on a Windows desktop and a Kubuntu laptop, each with its own cluster and Harbor. Both installed the same `runners.yaml` with the same App. So both registered a scale set named `tracestock-k3d` for the same repository, and GitHub hands a queued job to whichever listener takes it. On 2026-12-09, release run 8 ran on the laptop and pushed `ingestion-api:sha-75ba3be-r8` to the laptop's Harbor, then committed that tag to Git. On 2026-12-10, the desktop deployed the same commit and tried to pull a tag that only the laptop's Harbor had. The pod stayed in `ImagePullBackOff`, and `up.ps1` failed after 300 seconds.
 
 There are two fixes, and the project uses both. The rule in `docs/new-machine.md` is: run **one cluster at a time** across your machines, because every cluster registers the same runner set. The safety net is ADR 0010: `deploy/k3d/images.ps1`, which `up.ps1` runs once the platform is healthy, checks the local Harbor for every tag that Git deploys. A missing tag is rebuilt from its commit, pushed under the same tag, scanned and signed on this machine. On Windows, that took 80 seconds for `ingestion-api`. The cost is that the same tag can point to different digests on different machines.
 
@@ -361,7 +361,7 @@ There are two fixes, and the project uses both. The rule in `docs/new-machine.md
 
 ## Try it yourself
 
-With the platform running, look at the three parts of ARC:
+With the platform running, look at the three parts of ARC. On Linux, run these PowerShell lines inside `pwsh`. Each `Invoke-Tool` starts a toolbox container, so on a slow disk each command can take half a minute.
 
 ```powershell
 . deploy/k3d/common.ps1
@@ -371,7 +371,6 @@ Invoke-Tool kubectl @('get', 'autoscalingrunnersets,ephemeralrunners,pods', '-n'
 
 - In `arc-systems` you see the controller pod and one listener pod for `tracestock-k3d`.
 - In `arc-runners` you see the `AutoscalingRunnerSet` named `tracestock-k3d`, with minimum 0 and maximum 2, and, while nothing is queued, no `EphemeralRunner` and no runner pod. The one pod you do see, `buildkitd-...`, is the rootless image builder from ADR 0011 (Article 15); it lives in the same namespace but is not a runner.
-- On Linux, run these PowerShell lines inside `pwsh`. Each `Invoke-Tool` starts a toolbox container, so on a slow disk each command can take half a minute.
 
 Check which keys the App's Secret holds, without printing the key itself:
 
