@@ -57,7 +57,7 @@ flowchart LR
 
 ## Installing Harbor through Argo CD
 
-Harbor is installed exactly like the rest of the platform: an Argo CD application in Git (Article 8), `deploy/gitops/apps/harbor.yaml`. It has three sources: the official Harbor chart pinned to version `1.19.5`, our own repository as the place of the settings file, and a folder of plain manifests, `deploy/gitops/platform/harbor/manifests`, which holds one extra file explained below. Its annotation `sync-wave: "3"` installs Harbor after cert-manager (wave 0) and its certificate issuers (wave 1), because Harbor needs certificates from them (Article 10).
+Harbor is installed exactly like the rest of the platform: an Argo CD application in Git (Article 8), `deploy/gitops/apps/harbor.yaml`. It has three sources: the official Harbor chart pinned to version `1.19.5`, our own repository, which supplies the values file, and a folder of plain manifests, `deploy/gitops/platform/harbor/manifests`, which holds one extra file explained below. Its annotation `sync-wave: "3"` installs Harbor after cert-manager (wave 0) and its certificate issuers (wave 1), because Harbor needs certificates from them (Article 10).
 
 ## The values file, line by line
 
@@ -212,7 +212,7 @@ resource "harbor_interrogation_services" "trivy" {
 }
 ```
 
-- **`public = true`** lets anyone **pull** without a password, so the nodes need no pull secret. Pushing still needs a login, and only the CI robot below can push. Because Harbor listens on loopback only (Article 9), "anyone" means programs on this laptop and pods in the cluster.
+- **`public = true`** lets anyone **pull** without a password, so the nodes need no pull secret. Pushing still needs a login; the pipeline pushes only as the CI robot below. Because Harbor listens on loopback only (Article 9), "anyone" means programs on this laptop and pods in the cluster.
 - **`vulnerability_scanning = true`** is **scan on push**: every new image is scanned as soon as it arrives.
 - **`auto_sbom_generation = true`** creates an SBOM for every new image (next section).
 - **`enable_content_trust_cosign = true`** refuses to serve an image that has no **Cosign** signature. Cosign is a tool that signs images with a private key; Article 15 does the signing. An image without a signature gets `412 Precondition Failed`. The project tested this with an unsigned image:
@@ -221,10 +221,10 @@ resource "harbor_interrogation_services" "trivy" {
   unexpected status from HEAD request to https://harbor.localhost:9443/v2/tracestock/unsigned-test/manifests/1: 412 Precondition Failed
   ```
 
-- **`deployment_security = "critical"`** refuses to serve an image with a finding of severity Critical or higher. An image is only cleared by this rule once it has a finished scan: while the scan is still running, Harbor refuses the image too, with the code `PROJECTPOLICYVIOLATION`. That detail caused a real failure, described below.
+- **`deployment_security = "critical"`** refuses to serve an image with a finding of severity Critical. An image is only cleared by this rule once it has a finished scan: while the scan is still running, Harbor refuses the image too, with the code `PROJECTPOLICYVIOLATION`. That detail caused a real failure, described below.
 - **`harbor_interrogation_services`** sets Trivy as the default scanner and adds a **daily re-scan** of every stored image, because new vulnerabilities are published every day for packages that images already contain.
 
-A side effect: a plain `docker push` into this project fails with `412`, because Docker checks the manifest before pushing. Only CI pushes into `tracestock`.
+A side effect: a `docker push` from a recent Docker can fail with `412`. Docker's builder adds attestations by default, which turns the push into an image index, and Harbor refuses its inner manifest as unsigned. Only CI and `images.ps1` push into `tracestock`, both as the CI robot, and both sign each image right after its scan.
 
 ## SBOMs
 
@@ -339,7 +339,7 @@ Here is the path of one image, from the push in the release job to a running pod
 
 ## Try it yourself
 
-The commands below are PowerShell. On Linux, start it first with `pwsh`, then paste them.
+The commands below are PowerShell. On Linux, start PowerShell first with `pwsh`, then paste them.
 
 With the cluster running (`pwsh deploy/k3d/up.ps1`), print Harbor's address and admin login. It reads the password from OpenTofu in the toolbox, so on a slow disk it can take a few minutes:
 
