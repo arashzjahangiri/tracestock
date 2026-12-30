@@ -1,6 +1,8 @@
 <Project>
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <!-- A PackageVersion below also sets the version of a package that comes in indirectly. -->
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
   <ItemGroup Label="Service defaults">
     <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="10.11.1" />
@@ -16,6 +18,9 @@
     <PackageVersion Include="KubernetesClient" Version="21.0.41" />
     <PackageVersion Include="Npgsql" Version="11.0.0" />
     <PackageVersion Include="Sylvan.Data.Csv" Version="1.4.4" />
+    <!-- Comes with KubernetesClient, whose newest release (21.0.41) still asks for 18.1.0:
+         GHSA-r5w3-c3gf-w53h (high) is fixed in 18.1.2. -->
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
   <ItemGroup Label="Tests">
     <PackageVersion Include="JsonSchema.Net" Version="9.7.3" />

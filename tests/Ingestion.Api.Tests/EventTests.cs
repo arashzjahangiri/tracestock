@@ -114,9 +114,10 @@ public sealed class EventTests(IngestDatabase database, IngestKafka kafka)
             1002,{sku},WIDGET,5,2010-07-02 10:00:00,1.00,1,United Kingdom
             """);
         Assert.Equal(2, kafka.Read(IngestKafka.SalesTopic, store, 2, EventWait).Count);
-        var stock = OnHand(kafka.Read(IngestKafka.StockTopic, store, 4, EventWait), sku);
-        // Opening stock, two days of sales, then a receipt.
-        Assert.Equal(["2010-06-30 100", "2010-07-01 90", "2010-07-02 85", "2010-07-03 105"], stock.Select(s => $"{s.Day} {s.OnHand}"));
+        // Opening stock, two days of sales, then a receipt. The publisher may first publish the
+        // stock without the sales, when it sees the generated run before the import commits;
+        // the newest event per day is what counts.
+        WaitForLatestStock(store, sku, ["2010-06-30 100", "2010-07-01 90", "2010-07-02 85", "2010-07-03 105"]);
 
         // A late file with another sale on the first day.
         await UploadAndWaitAsync(app.Client, Header + $"""
@@ -127,12 +128,9 @@ public sealed class EventTests(IngestDatabase database, IngestKafka kafka)
         Assert.Equal(3, sales.Count);
         var latest = Parse(sales[^1].Message.Value);
         Assert.Equal(("2010-07-01", 17m), (Data(latest).GetProperty("day").GetString(), Data(latest).GetProperty("sold").GetDecimal()));
-        var restocked = OnHand(kafka.Read(IngestKafka.StockTopic, store, 7, EventWait), sku);
-        Assert.Equal(7, restocked.Count);
-        // The opening day did not change and was not sent again; the newest event per day wins.
-        Assert.Equal(
-            ["2010-06-30 100", "2010-07-01 83", "2010-07-02 78", "2010-07-03 98"],
-            restocked.GroupBy(s => s.Day).Select(g => $"{g.Key} {g.Last().OnHand}").Order(StringComparer.Ordinal));
+        var restocked = WaitForLatestStock(store, sku, ["2010-06-30 100", "2010-07-01 83", "2010-07-02 78", "2010-07-03 98"]);
+        // The opening day never changed, so it was sent once.
+        Assert.Single(restocked, s => s.Day == "2010-06-30");
         Assert.All(restocked, s => AssertMatchesSchema("stock.changed.v1", s.Value));
     }
 
@@ -175,6 +173,23 @@ public sealed class EventTests(IngestDatabase database, IngestKafka kafka)
         var data = Data(cloudEvent);
         return (data.GetProperty("sold").GetDecimal(), data.GetProperty("returned").GetDecimal(),
             data.GetProperty("writtenOff").GetDecimal(), data.GetProperty("netAmount").GetDecimal(), data.GetProperty("lines").GetInt32());
+    }
+
+    // Reads the SKU's stock events until the newest per day equals expected (in day order), and
+    // returns them all. One SKU's events share a partition, so the last one per day is the newest.
+    private List<(string Day, decimal OnHand, string Value)> WaitForLatestStock(string store, string sku, string[] expected)
+    {
+        var deadline = DateTime.UtcNow + EventWait;
+        while (true)
+        {
+            var events = OnHand(kafka.Read(IngestKafka.StockTopic, store, int.MaxValue, TimeSpan.FromSeconds(5)), sku);
+            var latest = events.GroupBy(s => s.Day).Select(g => $"{g.Key} {g.Last().OnHand}").Order(StringComparer.Ordinal).ToArray();
+            if (latest.SequenceEqual(expected) || DateTime.UtcNow > deadline)
+            {
+                Assert.Equal(expected, latest);
+                return events;
+            }
+        }
     }
 
     // The stock events of one SKU in the order Kafka delivered them.
