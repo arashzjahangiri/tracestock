@@ -59,7 +59,7 @@ Each part is a Helm chart from its project's public repository, installed by Arg
 - **`tempo`** version 3.2.1, wave 2.
 - **`opentelemetry-collector`** version 0.184.3, in wave 3, because it sends to the stores of wave 2 (Article 8 explained waves).
 
-This stack is the platform's biggest memory user, about 1.4 GB of the 2.4 GB all pods use, so every store below runs as one pod with short retention. Let us read the four values files.
+This stack is the platform's biggest memory user, about 1.4 GB of the 2.4 GB all pods used at the end of Phase 1, so every store below runs as one pod with short retention. Let us read the four values files.
 
 ## The Collector, line by line
 
@@ -445,7 +445,7 @@ The traces were already clean, because of the `Filter` above. The logs needed on
 - **`"Default": "Information"`** keeps our own log lines at `Information`.
 - **`"Microsoft.AspNetCore": "Warning"`** raises the bar for every category starting with `Microsoft.AspNetCore`, where the four request lines come from. They are `Information`, so they are dropped; framework warnings and errors still come through.
 
-After the next deploy, Loki received zero lines per minute from the probes. Nothing was lost: request timings live in the traces and metrics. (The file has since gained a `Build` section, explained in Article 14.)
+After the next deploy, Loki received zero lines per minute from the probes. Nothing was lost: request timings live in the traces and metrics. (The file has since gained more sections, such as `Build`, explained in Article 14.)
 
 **Grafana restarted in a loop after a reboot.** On the laptop with a spinning hard disk, Grafana sat in `CrashLoopBackOff` after a restart, and `up.ps1` stopped with "Apps not ready". Its log showed a normal start, still busy with database migrations and plugin loading, and then it was gone. `kubectl describe pod` explained why: `Liveness probe failed: connection refused`, then `Container grafana failed liveness probe, will be restarted`. The chart waits 60 seconds and then allows 10 failed checks, 10 seconds apart. That is under three minutes, and on a slow disk, with every other pod starting at the same time, Grafana needed longer before it listened on port 3000. Every restart began the slow start from zero. Commit `4dd3cfe` adds this to the `grafana:` block of `kube-prometheus-stack.yaml`:
 
@@ -454,7 +454,7 @@ After the next deploy, Loki received zero lines per minute from the probes. Noth
     failureThreshold: 30
 ```
 
-Helm merges this into the chart's own probe, so the path, the 60 second delay and the 10 second interval stay. Only the number of failures allowed changes, which gives about six minutes. This is the same lesson as Harbor's database in Article 12: **a liveness probe must allow for the slowest start you will really see**, or it causes the outage it is meant to fix.
+Helm merges this into the chart's own probe, so the path, the 60 second delay and the 10 second interval stay. Only the number of failures allowed changes, which gives about six minutes. Article 12 shows the same lesson with Harbor's database: **a liveness probe must allow for the slowest start you will really see**, or it causes the outage it is meant to fix.
 
 ## Try it yourself
 
@@ -470,7 +470,7 @@ Copy the `traceId` from the answer. Then get Grafana's password:
 pwsh deploy/k3d/credentials.ps1 grafana
 ```
 
-It reads the password from OpenTofu in the toolbox, so on a slow disk it can take a minute.
+It runs `kubectl` in the toolbox container to read the `grafana-admin` Secret, so on a slow disk it can take a minute.
 
 Ask Tempo for the trace through Grafana, the same way the project's demo script `deploy/k3d/demo.ps1` checks it (replace the two placeholders):
 
