@@ -2,6 +2,8 @@
 
 *Part 14 of the series "Building a Production-Grade Platform on Your Laptop". What a service needs so the platform can run it safely: a version and a trace ID in every answer, health endpoints that the cluster can ask, and a pod that is allowed to do almost nothing. With the real code of the project's first .NET service.*
 
+**Note:** this article shows the service as it was at the end of Phase 1, at commit `010b8af`. Later work added a database, imports and Kafka, so the code on `main` is larger and some settings differ. For example, the pod now mounts a service account token, because it reads its database password from a Secret.
+
 ## The service is the smallest part
 
 Thirteen articles in, we have a cluster, GitOps, HTTPS, observability, a private registry and build machines. All of it exists to run services, and this article finally looks at one. It is deliberately small. TraceStock's ingestion API will one day import sales and stock data. Today it has one business endpoint, `GET /hello`, which answers with a message, the version of the build that is serving it, and a trace ID. The code is about twenty lines. What makes it interesting is the contract between those twenty lines and the platform around them:
@@ -12,7 +14,7 @@ Thirteen articles in, we have a cluster, GitOps, HTTPS, observability, a private
 
 ## Where the service lives
 
-The service and everything that belongs to it sit in four places:
+The service and everything that belongs to it sit in five places:
 
 ```text
 src/ServiceDefaults           shared setup for every .NET service
@@ -280,7 +282,7 @@ The tests in `tests/Ingestion.Api.Tests/HelloEndpointTests.cs` use `WebApplicati
 
 - `/hello` returns the message, the version `local` and a trace ID of 32 hexadecimal characters.
 - Setting `Build:Version` to `sha-1234567-r9` changes the version in the answer, the same way the chart's environment variable does.
-- `/health` and `/alive` both answer 200 with the word `Healthy`. If someone removed an endpoint, the probes in the cluster would get 404 and every pod would stay unready; this test fails first.
+- `/health` and `/alive` both answer 200 with the word `Healthy`. If someone removed an endpoint, the probes in the cluster would get 404: without `/health` every pod would stay unready, and without `/alive` it would be restarted again and again. This test fails first.
 
 The release pipeline runs these tests before it builds anything (Article 15).
 
@@ -316,7 +318,7 @@ $hello = Wait-Until -TimeoutSeconds 30 -What "/hello to serve $tag" {
 
 ## Try it yourself
 
-You need the .NET 10 SDK for the first part. Run the service on your own machine, from the repository root:
+You need the .NET 10 SDK for the first part. Check out the version this article shows with `git switch --detach 010b8af`, and go back later with `git switch main`. Run the service on your own machine, from the repository root:
 
 ```bash
 dotnet run --project src/Ingestion.Api --urls http://127.0.0.1:5089
