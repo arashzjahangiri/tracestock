@@ -2,6 +2,8 @@
 
 *Part 15 of the series "Building a Production-Grade Platform on Your Laptop". How one GitHub Actions workflow tests a .NET service, builds its image without Docker, waits for the registry's scan, signs the image with our own key, and deploys it by committing one line to Git.*
 
+**Note:** this article shows the pipeline as it was at the end of Phase 1, at commit `010b8af`. Later work added a second service (`erp-mock`), a separate test job and a retry on the deploy push, so `release.yml` on `main` is larger. The shared `sign-image` and `trust-ca` steps are unchanged.
+
 ## The last missing piece
 
 The platform now has almost everything. Harbor stores and scans images (Article 12). Runners inside the cluster take GitHub Actions jobs (Article 13). The `ingestion-api` service has a chart and a hardened pod (Article 14). Argo CD deploys whatever Git describes (Article 8).
@@ -10,11 +12,11 @@ What is missing is the path between them. After a push, something must test the 
 
 ## Three words first
 
-**A digest.** Article 1 showed that a tag like `sha-19a47b2-r9` is a name that can be moved to another image, while a digest like `sha256:6639...` is the hash of the image's content. The pipeline signs and refers to images by digest.
+**A digest.** Article 1 showed that a tag (here, names like `sha-19a47b2-r9`) can be moved to another image, while a digest (like `sha256:6639...`) is the hash of the image's content. The pipeline signs and refers to images by digest.
 
 **A signature.** Signing uses a **key pair**: a private key only the signer has, and a public key anyone may see. The signer computes a signature over the digest with the private key. Anyone with the public key can check that the signature belongs to that digest and was made with the matching private key. **Cosign** signs container images this way and stores the signature in the registry, next to the image.
 
-**A transparency log.** Cosign belongs to the Sigstore project, which runs a public, append-only log called **Rekor**. By default, signatures are recorded there, so anyone can later see them. For a private project, that means publishing image names, a problem we come back to at the end.
+**A transparency log.** Cosign belongs to the Sigstore project, which runs a public, append-only log called **Rekor**. By default, signatures are recorded there, so anyone can later see them. For a project that wants to keep its image names to itself, that means publishing them, a problem we come back to at the end.
 
 ```mermaid
 sequenceDiagram
@@ -123,7 +125,7 @@ There is no Dockerfile and no Docker daemon here. The .NET SDK builds the image 
 - **`[[ "$digest" == sha256:* ]] || ...`** stops the job if the output is not a digest.
 - **`echo ... >> "$GITHUB_OUTPUT"`** saves the tag and the **reference by digest**, such as `harbor.localhost:9443/tracestock/ingestion-api@sha256:6639...`.
 
-Services the SDK cannot build, such as Python ones, use another shared step, `.github/actions/build-image`, which sends a Dockerfile to a rootless BuildKit service in the cluster (ADR 0011). That also needs no Docker in the runner.
+Services the SDK cannot build, such as the Python ones Phase 2 added, use another shared step, `.github/actions/build-image`, which sends a Dockerfile to a rootless BuildKit service in the cluster (ADR 0011). That also needs no Docker in the runner.
 
 ### Waiting for the scan
 
@@ -281,7 +283,7 @@ The key reaches the job without ever being a GitHub secret:
 
 Each job gets a fresh runner pod, so a new key is used by the next job once `up.ps1` or `tofu apply` has updated the Secret. To rotate the key (ADR 0008): generate a new pair, update SOPS and `cosign.pub`, and re-sign the running images.
 
-There is a cost. Every job on these runners can read the key, so a malicious step in a release job could sign a bad image. That is acceptable because only this private repository's workflows run there; ADR 0009 plans to move signing into a service that signs on request, so a job never sees the key.
+There is a cost. Every job on these runners can read the key, so a malicious step in a release job could sign a bad image. That is acceptable because only this repository's own workflows run there, started by a push to `main` or by hand by people with write access (pull requests, including ones from forks, run on GitHub's machines); ADR 0009 plans to move signing into a service that signs on request, so a job never sees the key.
 
 ## What happens, step by step
 
@@ -333,7 +335,7 @@ In YAML, a colon followed by a space starts a key, and YAML knows nothing about 
 
 **A weekly rebuild of the same commit would change nothing.** The first pipeline tagged images `sha-<commit>`. When the weekly rebuild was added (commit `a1d2908`), that was no longer enough: a Monday rebuild of an unchanged `main` computes the same tag, `sed` writes the same line, and `git commit` fails with "nothing to commit". Argo CD would see no change either, so the patched image would never run. The run number makes every tag unique.
 
-**Keyless signing would have published our image names.** Cosign's best-known mode is **keyless**: the job proves its identity to Sigstore's public certificate service instead of holding a key, and the signature goes into the public Rekor log, image name included. For a private repository that leaks names, so ADR 0008 chose our own key pair. Cosign 3 still uploads to the log by default when you sign with a key; the empty signing config is what stops it.
+**Keyless signing would have published our image names.** Cosign's best-known mode is **keyless**: the job proves its identity to Sigstore's public certificate service instead of holding a key, and the signature goes into the public Rekor log, image name included. That would publish every image name and digest in a permanent public log, so ADR 0008 chose our own key pair. Cosign 3 still uploads to the log by default when you sign with a key; the empty signing config is what stops it.
 
 **After a release, your next push is rejected.** Each code push produces a second commit on `main`: the bot's deploy commit. Your local `main` lacks it, so your next `git push` is refused. Run `git pull --rebase` before pushing, exactly as the workflow does before its own push.
 
@@ -355,7 +357,7 @@ f0b47a9 Deploy ingestion-api sha-19a47b2-r9
 e59209b Deploy ingestion-api sha-fe938e6-r5
 ```
 
-Each tag names the commit built and the run that built it. The missing runs are the failures told above: 6 and 7 failed while signing, and 10 was cancelled while it waited for a scan that never started.
+Each tag names the commit built and the run that built it. The missing runs are the failures told above: 6 failed while signing, 7 waited in vain for the scan, and 10 was cancelled while it waited for a scan that never started.
 
 Then verify the deployed image's signature yourself, with the public key:
 
@@ -387,4 +389,4 @@ To see a failure, set `$env:COSIGN_PASSWORD` and generate a throwaway pair as in
 
 ## Next
 
-The pipeline now proves where an image came from, but not that it is safe. A signed image can still contain a library with a known vulnerability; Harbor's scans of our service once listed 37 Medium findings in its base image. And the runners that built it used to run a privileged Docker container. The next article is about supply-chain security: how a scanner reads an image, why we moved to a chiseled base image with a weekly rebuild and a daily re-scan, and how removing Docker from the runners closed the biggest hole in the build system.
+The pipeline now proves where an image came from, but not that it is safe. A signed image can still contain a library with a known vulnerability; Harbor's scans of our service once listed 37 Medium findings in its base image. And the runners that built it used to run a privileged Docker container. The next article is about supply-chain security: how a scanner reads an image, why we kept the Ubuntu chiseled base image and added a weekly rebuild and a daily re-scan, and how removing Docker from the runners closed the biggest hole in the build system.

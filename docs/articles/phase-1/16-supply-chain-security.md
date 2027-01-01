@@ -2,6 +2,8 @@
 
 *Part 16 of the series "Building a Production-Grade Platform on Your Laptop". How to read a vulnerability report, choose a base image with real numbers, keep old packages from piling up with a weekly rebuild and a daily re-scan, and remove the most dangerous container in the platform.*
 
+**Note:** this article shows the platform as it was at the end of Phase 1, at commit `010b8af`. Later work split `release.yml` into a test job and a per-service release job, added a second service (`erp-mock`), and added Docker-based integration tests that run in `dotnet.yml`, so some workflow details on `main` differ.
+
 ## A report full of findings, and none of them in our code
 
 At the end of Article 15, the pipeline worked: a push to `main` built an image, Harbor scanned it, the pipeline signed it and Argo CD deployed it. Then we opened Harbor's scan report for the first image, and it listed **37 Medium findings**.
@@ -186,7 +188,7 @@ containerMode:
 ```
 
 - **`containerMode: type: dind`** tells ARC's chart to add the Docker-in-Docker sidecar to every runner pod. The sidecar runs privileged.
-- **The comment** already names the problem. ADR 0004 accepted it because only this private repository's workflows run there. But "only our own code" includes every package our code downloads.
+- **The comment** already names the problem. ADR 0004 accepted it because only this repository's own workflows run there. But "only our own code" includes every package our code downloads.
 
 ### What one bad package could have done
 
@@ -222,7 +224,7 @@ The fix was possible because of Article 1: the .NET SDK builds and pushes images
 ```
 
 - With no `containerMode`, ARC starts a single, ordinary runner container per pod. Nothing in the pod is privileged.
-- **"Jobs that need Docker run on GitHub-hosted runners"**: tests such as Testcontainers integration tests, which start a real database in a container, run in `ci.yml` on `ubuntu-latest`. Those machines have Docker and do not need Harbor.
+- **"Jobs that need Docker run on GitHub-hosted runners"**: jobs that need Docker, such as Testcontainers integration tests that start a real database, run on GitHub-hosted runners (`ubuntu-latest`). Those machines have Docker and do not need Harbor.
 - **"the rootless BuildKit service"** came three days later, in ADR 0011, for services that need a Dockerfile build (Python, a TypeScript UI). It builds without privileges, so the runners never got Docker back.
 
 Now a compromised build step is stuck inside an ordinary container.
@@ -269,7 +271,7 @@ ADR 0009 also lists what is not solved:
 
 **37 Medium findings on the first image.** The first scan of `ingestion-api` reported 37 Medium findings, all in base-image packages, none in our code, only 8 with a fix. The tempting reaction is to switch base images until the number looks good. Instead, five bases were scanned with the same scanner on the same day, the trade-offs went into ADR 0009, Ubuntu chiseled stayed, and the weekly rebuild and daily re-scan were added. A later build reported 29 findings instead of 37, with no change to our code or to the base tag.
 
-**Privileged Docker-in-Docker runners.** In the first working pipeline, every runner pod had a privileged Docker engine, the simplest path, recorded in ADR 0004 as debt. The attack chain above showed the debt was too large. Because the SDK builds .NET images without Docker, the fix was to delete four lines from `runners.yaml`; Docker-dependent tests moved to GitHub-hosted runners.
+**Privileged Docker-in-Docker runners.** In the first working pipeline, every runner pod had a privileged Docker engine, the simplest path, recorded in ADR 0004 as debt. The attack chain above showed the debt was too large. Because the SDK builds .NET images without Docker, the fix was to delete four lines from `runners.yaml`; jobs that need Docker go to GitHub-hosted runners.
 
 ## Try it yourself
 
